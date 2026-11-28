@@ -1,0 +1,144 @@
+// UI visual QA harness. Launches the real renderer through the dev harness,
+// sets viewport sizes, drives real UI states and captures CDP screenshots.
+// Usage: node scripts/ui-shots.js before|after
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+const http = require('node:http');
+const { spawn } = require('node:child_process');
+
+const label = process.argv[2] || 'after';
+const root = path.join(__dirname, '..');
+const electron = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe');
+const tmp = 'C:\\Users\\moham\\AppData\\Local\\Temp\\opencode';
+const work = fs.mkdtempSync(path.join(fs.existsSync(tmp) ? tmp : os.tmpdir(), 'astarix-ui-'));
+const userData = path.join(work, 'profile');
+const outDir = path.join(root, 'reports', 'screenshots', label);
+fs.mkdirSync(userData, { recursive: true });
+fs.mkdirSync(outDir, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const freePort = () => new Promise((resolve, reject) => {
+  const s = net.createServer();
+  s.on('error', reject);
+  s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
+});
+
+const article = `<!doctype html><html><head><title>Field Notes on Quiet Interfaces</title>
+<style>body{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f6f5f2;color:#1d1d1b}
+header{padding:28px 40px;border-bottom:1px solid #ddd;background:#fff}
+h1{font-size:28px;margin:0 0 8px}p{line-height:1.65;max-width:760px;font-size:15px}
+main{padding:30px 40px}nav a{color:#3153a8;margin-right:16px}</style></head><body>
+<header><nav><a href="/">Home</a><a href="/article?topic=design">Design</a></nav><h1>Field Notes on Quiet Interfaces</h1></header>
+<main><article><p>Good desktop tools get out of the way. They keep the document in focus and make every control predictable.</p>
+<p>This fixture page is used only for visual QA of the browser chrome. It contains ordinary text and a restrained layout so that alignment and contrast can be judged honestly.</p>
+<h2>A second section</h2><p>The browser should stay quiet while the page stays readable. Needle appears here and again below for find-in-page checks.</p></article></main></body></html>`;
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(article);
+});
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws; this.seq = 0; this.pending = new Map();
+    ws.addEventListener('message', e => {
+      const m = JSON.parse(e.data);
+      if (m.id && this.pending.has(m.id)) {
+        const p = this.pending.get(m.id); this.pending.delete(m.id);
+        m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result);
+      }
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); reject(new Error('CDP timeout ' + method)); } }, 15000);
+      this.pending.set(id, { resolve: v => { clearTimeout(t); resolve(v); }, reject: e => { clearTimeout(t); reject(e); } });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+}
+
+async function evaluate(cdp, expression) {
+  const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+}
+
+async function shot(cdp, name) {
+  const r = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  fs.writeFileSync(path.join(outDir, name + '.png'), Buffer.from(r.data, 'base64'));
+  console.log('SHOT', label, name);
+}
+
+async function main() {
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const base = `http://127.0.0.1:${server.address().port}/article`;
+  const port = await freePort();
+  const child = spawn(electron, [path.join(root, 'scripts', 'e2e-harness.js'), `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  let logs = '';
+  child.stdout.on('data', c => { logs += c; }); child.stderr.on('data', c => { logs += c; });
+  let host;
+  for (let i = 0; i < 120; i++) {
+    if (child.exitCode !== null) throw new Error('Renderer exited: ' + logs.slice(0, 800));
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/json/list`);
+      if (r.ok) {
+        host = (await r.json()).find(t => t.type === 'page' && t.url.includes('renderer/index.html'));
+        if (host) break;
+      }
+    } catch (_) {}
+    await sleep(150);
+  }
+  if (!host) throw new Error('No DevTools host: ' + logs.slice(0, 800));
+  const ws = new WebSocket(host.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
+  const cdp = new Cdp(ws);
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  for (let i = 0; i < 100; i++) {
+    if (await evaluate(cdp, '!!window.Astarix?.state && Astarix.state.store.get().tabs.length > 0').catch(() => false)) break;
+    await sleep(100);
+  }
+  await evaluate(cdp, `window.confirm=()=>true; Astarix.state.updateSettings({startup:'newtab',restoreSession:false,adblock:false,httpsOnly:false,keepTabs:false,theme:'dark',perfMode:'off'})`);
+  await sleep(700);
+
+  const sizes = [[1280, 720], [1366, 768], [1920, 1080]];
+  for (const [w, h] of sizes) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await sleep(400);
+    await shot(cdp, `dark-ntp-${w}x${h}`);
+  }
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+  await evaluate(cdp, `Astarix.state.createTab(); Astarix.state.navigate(${JSON.stringify(base)}, Astarix.state.store.get().activeTabId)`);
+  await sleep(1200);
+  for (let i = 0; i < 3; i++) { await evaluate(cdp, `Astarix.state.createTab(); Astarix.state.navigate(${JSON.stringify(base + '?tab=' + i)}, Astarix.state.store.get().activeTabId)`); await sleep(250); }
+  await shot(cdp, 'dark-tabs-article');
+  await evaluate(cdp, `Astarix.panels.openPanel('settings')`); await sleep(350); await shot(cdp, 'dark-settings');
+  await evaluate(cdp, `Astarix.panels.openPanel('downloads')`); await sleep(350); await shot(cdp, 'dark-downloads');
+  await evaluate(cdp, `Astarix.panels.openPanel('bookmarks')`); await sleep(350); await shot(cdp, 'dark-bookmarks');
+  await evaluate(cdp, `Astarix.panels.openPanel('extensions')`); await sleep(350); await shot(cdp, 'dark-extensions');
+  await evaluate(cdp, `Astarix.panels.closePanel(); Astarix.panels.toggleMenu()`); await sleep(300); await shot(cdp, 'dark-menu');
+  await evaluate(cdp, `Astarix.panels.closeMenu(); document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true})); Astarix.dom.findInput.value='Needle'; Astarix.dom.findInput.dispatchEvent(new Event('input',{bubbles:true}))`);
+  await sleep(500); await shot(cdp, 'dark-find');
+  await evaluate(cdp, `Astarix.dom.findInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+  const reader = await evaluate(cdp, `Astarix.reader.toggle(Astarix.dom.webview,'dark')`);
+  await sleep(600); await shot(cdp, 'dark-reader');
+  if (reader && reader.active) await evaluate(cdp, `Astarix.dom.webview.executeJavaScript('window.__astarixReader && window.__astarixReader.exit()')`);
+  await evaluate(cdp, `Astarix.state.updateSettings({theme:'light'})`); await sleep(500);
+  await shot(cdp, 'light-tabs-article');
+  await evaluate(cdp, `Astarix.panels.openPanel('settings')`); await sleep(350); await shot(cdp, 'light-settings');
+  await evaluate(cdp, `Astarix.panels.closePanel(); Astarix.state.closeOtherTabs(Astarix.state.store.get().tabs[0].id); Astarix.state.closeTab(Astarix.state.store.get().activeTabId)`);
+  await sleep(500); await shot(cdp, 'light-empty-state');
+  ws.close();
+  try { spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) {}
+  child.kill();
+  server.close();
+  console.log('UI SHOTS DIR:', outDir);
+}
+
+main().catch(err => {
+  console.error('UI SHOTS FAILED:', err.message);
+  try { server.close(); } catch (_) {}
+  process.exitCode = 1;
+});

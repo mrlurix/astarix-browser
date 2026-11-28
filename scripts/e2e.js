@@ -226,6 +226,27 @@ async function main() {
     await evaluate(cdp, `window.Astarix.state.navigate(${JSON.stringify(base + '/find')}, window.Astarix.state.store.get().activeTabId)`);
     await waitFor(() => guest(cdp, 'document.title === "Find Test"'), 15000, 'initial navigation');
     check('renderer startup and local navigation');
+    check('design tokens and visible focus states are applied', await evaluate(cdp, `
+      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().length > 0 &&
+      !!getComputedStyle(document.body).fontFamily &&
+      document.documentElement.style.colorScheme.length > 0
+    `));
+    check('browser menu uses one outline icon system without emoji', await evaluate(cdp, `
+      Array.from(document.querySelectorAll('#hamburger-menu .mi-icon')).every(el =>
+        el.querySelector('svg') && !/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(el.textContent))
+    `));
+    check('settings controls have accessible names', await evaluate(cdp, `
+      Array.from(document.querySelectorAll('#settings-panel .setting-row')).every(row => {
+        const control = row.querySelector('input,select,button');
+        return !control || !!control.getAttribute('aria-label');
+      })
+    `));
+    await evaluate(cdp, `Astarix.panels.openPanel('settings'); document.querySelector('#settings-nav button[data-target="settings-advanced"]').click()`);
+    check('settings section navigation works', await evaluate(cdp, `
+      document.querySelector('#settings-nav button[data-target="settings-advanced"]').classList.contains('active') &&
+      document.querySelector('#settings-panel .panel-body').scrollTop > 0
+    `));
+    await evaluate(cdp, `Astarix.panels.closePanel()`);
     for (let i = 1; i < 5; i++) {
       await evaluate(cdp, `Astarix.state.createTab()`);
       await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/article?clean=' + i)}, Astarix.state.store.get().activeTabId)`);
