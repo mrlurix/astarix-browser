@@ -100,7 +100,8 @@
 | `npm run test:syntax` | **۳۲ فایل** بدون خطا |
 | `npm audit --omit=dev --json` | **۰ آسیبپذیری** production (۱ prod، ۳۸۱ dev) |
 | `npm run test:e2e` | **۵۳/۵۳ بررسی موفق** (Electron 43.3.0، CDP واقعی، fixture محلی) |
-| `npm run build` + تأیید Artifact | «پس از merge و build نهایی تکمیل میشود» |
+| `npm run build` | موفق — obfuscation ۲۴ فایل staging، Fuses اعمالشده |
+| تأیید Portable EXE | موفق — تست اجرای مستقل با session از پیش ذخیرهشده و سرور محلی |
 
 **یادداشت صداقت:** سه شکست E2E در طول کار مشاهده و هرکدام با شواهد عیبزدایی شد: (۱) فیلتر requestId در رویداد webview که فاقد این فیلد است → فیلتر مشروط؛ (۲) ناپایداری لحظهای capturePage → زمانانتظار ۲۰ ثانیه؛ (۳) fixture نادرست suggest response (`data[1]` باید آرایه باشد) → اصلاح تست. هیچ assertion امنیتی تضعیف نشد.
 
@@ -152,7 +153,24 @@
 
 ## بخش هفتم — انتشار
 
-پس از اتمام تستها: commitها، Push، PR، merge، build، تأیید Portable EXE، تگ و Release Notes انگلیسی در این بخش ثبت میشوند.
+### Commitها
+
+- `ee5c196` — security: harden extension screening, validation and regression coverage
+- `0869c6a` — feat: complete browser features and harden renderer lifecycle
+
+### تأیید Artifact
+
+| بررسی | نتیجه |
+|---|---|
+| Fuses باینری (`getCurrentFuseWire`) | RunAsNode=DISABLE، EnableNodeOptionsEnvironmentVariable=DISABLE، EnableNodeCliInspectArguments=DISABLE، EnableEmbeddedAsarIntegrityValidation=ENABLE، OnlyLoadAppFromAsar=ENABLE، GrantFileProtocolExtraPrivileges=DISABLE |
+| محتوای ASAR | ۳۰ ورودی شامل `main.js`، `preload.js`، تمام `lib/*.js` و `renderer/index.html` |
+| Obfuscation staging | ۲۴ فایل obfuscate شدند (همراه main/preload و تمام renderer core/lib) |
+| Portable EXE | `build-staging\dist\Astarix-Browser-Portable.exe` → `dist\Astarix-Browser-Portable.exe`؛ SHA256 `57A28372…DEB5F2`؛ اندازه ۹۰٬۷۸۸٬۲۱۰ بایت |
+| تست اجرای مستقل | `node scripts/portable-check.js`: EXE با پروفایل تازه، session.json معتبر حاوی URL سرور محلی، بدون سوئیچ دیباگ — درخواست `/portable-check` مشاهده شد |
+
+### انتشار
+
+پس از Push/PR/merge و تگ `v1.4.0` تکمیل میشود.
 
 ---
 
