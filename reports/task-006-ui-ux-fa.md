@@ -127,9 +127,26 @@
 
 ---
 
-## ۱۱. بیلد Portable
+## ۱۱. Git و بیلد Portable
 
-«پس از تکمیل تستها و بیلد نهایی ثبت میشود.»
+### Commitها و merge
+
+- `550785b` — design: rebuild visual system with graphite/indigo tokens and components
+- `22e63d2` — feat: redesign browser chrome, menus, settings and reader experience
+- `c7f245f` — test: add visual QA harness and UI regression checks
+- Pull Request: https://github.com/mrlurix/astarix-browser/pull/3 — **MERGED**
+- Merge commit: `82f47d9c291d9534490a4aced3a8cc6cd811f2cb`
+- درخت commit.merge با درخت شاخهٔ بازطراحی یکسان است (`git diff --quiet HEAD feature/task-006-complete-ui-redesign`).
+
+### تأیید Artifact
+
+| بررسی | نتیجه |
+|---|---|
+| `npm run build` | موفق — obfuscation ۲۴ فایل، Fuses اعمالشده |
+| Fuses | `RunAsNode=DISABLE`، `NodeOptionsEnvironmentVariable=DISABLE`، `NodeCliInspectArguments=DISABLE`، `EmbeddedAsarIntegrityValidation=ENABLE`، `OnlyLoadAppFromAsar=ENABLE` |
+| ASAR | ۳۰ ورودی شامل `main.js`، `preload.js`، `renderer/styles.css` |
+| Portable EXE | `dist\Astarix-Browser-Portable.exe`، SHA256 `E16555CE4CF0CAA0FC1CDD2381A1029D105682E74E1A4A88673FFA93FEA63414` |
+| تست مستقل EXE | `node scripts/portable-check.js`: بازیابی session محلی و بارگذاری صفحه از سرور محلی موفق |
 
 ---
 
