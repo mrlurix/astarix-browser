@@ -20,14 +20,15 @@ function hasEngine(key) {
   return typeof key === 'string' && Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, key);
 }
 
+// Muted, desktop-grade accents. Keys are unchanged so saved settings migrate.
 const ACCENTS = {
-  purple: { deep: '#6d28d9', brand: '#8b3eff', vibrant: '#a855f7', soft: '#c084fc' },
-  blue: { deep: '#1e40af', brand: '#3b82f6', vibrant: '#60a5fa', soft: '#93c5fd' },
-  green: { deep: '#047857', brand: '#10b981', vibrant: '#34d399', soft: '#6ee7b7' },
-  red: { deep: '#b91c1c', brand: '#ef4444', vibrant: '#f87171', soft: '#fca5a5' },
-  orange: { deep: '#c2410c', brand: '#f97316', vibrant: '#fb923c', soft: '#fdba74' },
-  pink: { deep: '#be185d', brand: '#ec4899', vibrant: '#f472b6', soft: '#f9a8d4' },
-  teal: { deep: '#0f766e', brand: '#14b8a6', vibrant: '#2dd4bf', soft: '#5eead4' },
+  purple: { deep: '#4c46a8', brand: '#5a63c8', vibrant: '#6f78d8', soft: '#9aa2e8' },
+  blue: { deep: '#2f548f', brand: '#4f78c7', vibrant: '#6a90d6', soft: '#9db7e6' },
+  green: { deep: '#2c7a56', brand: '#3f9f6e', vibrant: '#59b687', soft: '#8fcda9' },
+  red: { deep: '#993b37', brand: '#c9605b', vibrant: '#d77a76', soft: '#e6a5a2' },
+  orange: { deep: '#9a6127', brand: '#d08a3c', vibrant: '#dc9f5e', soft: '#e9c194' },
+  pink: { deep: '#96446e', brand: '#c46a9b', vibrant: '#d187b2', soft: '#e3b3cf' },
+  teal: { deep: '#2c7a7a', brand: '#3f9f9f', vibrant: '#5cb6b6', soft: '#94d0d0' },
 };
 const ACCENT_KEYS = Object.keys(ACCENTS);
 

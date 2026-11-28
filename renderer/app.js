@@ -19,6 +19,21 @@
     return el === dom.webview;
   }
 
+  function updateSecurityBadge(url) {
+    const badge = document.getElementById('url-badge');
+    if (!badge) return;
+    const secure = typeof url === 'string' && url.startsWith('https://');
+    badge.classList.toggle('secure', secure);
+    badge.classList.toggle('insecure', !secure);
+    badge.title = secure ? 'Secure connection' : (url && url.startsWith('http://') ? 'Not encrypted' : 'New tab');
+  }
+
+  function setTabLoading(tabId, loading) {
+    if (tabId == null) return;
+    const el = document.querySelector(`.tab[data-tab-id="${tabId}"]`);
+    if (el) el.classList.toggle('loading', !!loading);
+  }
+
   // createTab() returns null at MAX_TABS. Never pass that value to navigate(),
   // which would otherwise reuse the active tab and destroy its page.
   function openInNewTab(url) {
@@ -137,9 +152,11 @@
       if (tab && tab.httpCandidate && tab.url === tab.httpCandidate && state.store.get().settings.httpsOnly) {
         state.updateTabUrl(tabId, C.upgradeToHttps(tab.url), tab.httpCandidate);
       }
+      setTabLoading(owningTabId(el, fixedTabId), true);
       if (isActiveWebview(el)) dom.navBtns.reload.innerHTML = STOP_ICON;
     });
     el.addEventListener('did-stop-loading', () => {
+      setTabLoading(owningTabId(el, fixedTabId), false);
       if (isActiveWebview(el)) dom.navBtns.reload.innerHTML = RELOAD_ICON;
     });
 
@@ -361,6 +378,15 @@
   });
 
   // ── Settings bindings ──────────────────────────────────────
+  document.querySelectorAll('#settings-nav button').forEach(button => {
+    button.addEventListener('click', () => {
+      const target = document.getElementById(button.dataset.target);
+      if (!target) return;
+      document.querySelectorAll('#settings-nav button').forEach(b => b.classList.toggle('active', b === button));
+      target.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+  });
+
   const on = (id, eventName, fn) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener(eventName, fn);
@@ -603,11 +629,15 @@
     exit: () => window.electronAPI.close(),
   };
   document.querySelectorAll('.menu-item').forEach(item => {
-    item.addEventListener('click', () => {
+    const activate = () => {
       const action = item.dataset.action;
       panels.closeMenu();
       const fn = MENU_ACTIONS[action];
       if (fn) fn();
+    };
+    item.addEventListener('click', activate);
+    item.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); }
     });
   });
 
@@ -702,6 +732,8 @@
     if (tabsSig !== lastTabsSig) {
       lastTabsSig = tabsSig;
       ui.renderTabsBar();
+      const active = state.currentTab();
+      updateSecurityBadge(active && active.url);
       scheduleSessionSave();
     }
     if (st.activeTabId !== lastActiveTab) {
@@ -719,6 +751,14 @@
 
   // ── Boot ───────────────────────────────────────────────────
   async function boot() {
+    // Give every settings control an accessible name from its row label.
+    document.querySelectorAll('#settings-panel .setting-row').forEach(row => {
+      const label = row.querySelector('span');
+      const control = row.querySelector('input,select,button');
+      if (label && control && !control.getAttribute('aria-label')) {
+        control.setAttribute('aria-label', label.textContent.trim().slice(0, 80));
+      }
+    });
     // Wire the Chrome Web Store controls even if a later await stalls.
     if (A.store && A.store.bind) A.store.bind();
     ui.renderNtpShortcuts();

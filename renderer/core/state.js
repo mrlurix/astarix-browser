@@ -592,7 +592,10 @@ window.Astarix = window.Astarix || {};
   }
 
   function applyTheme() {
-    document.body.classList.toggle('light', resolvedTheme() === 'light');
+    const light = resolvedTheme() === 'light';
+    document.body.classList.toggle('light', light);
+    // Native form controls and scrollbars follow the same theme.
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
   }
 
   function watchSystemTheme() {
@@ -668,6 +671,11 @@ window.Astarix = window.Astarix || {};
     root.setProperty('--purple-vibrant', a.vibrant);
     root.setProperty('--purple-soft', a.soft);
     root.setProperty('--purple-subtle', hexToRgba(a.brand, 0.12));
+    // The design system reads these tokens; keep legacy aliases for older CSS.
+    root.setProperty('--accent', a.brand);
+    root.setProperty('--accent-hover', a.deep);
+    root.setProperty('--accent-soft', hexToRgba(a.brand, 0.14));
+    root.setProperty('--accent-line', hexToRgba(a.brand, 0.42));
     setEngine(s.engine);
     setZoom(s.zoom);
     A.dom.ntp.style.background = s.ntpBackground || '';
