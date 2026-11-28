@@ -18,28 +18,40 @@ A fast, private, and fully customizable desktop web browser for Windows — buil
 ## Features
 
 **Browsing**
-- Multi-tab browsing with per-tab navigation, reload, and titles
+- Multi-tab browsing with pin, duplicate, close-other, close-right and reopen-closed-tab actions
 - Smart omnibox: type a URL to go there, type anything else to search
 - Three search engines (Google, Bing, DuckDuckGo) with live suggestions and one-click cycling
-- Page zoom (30%–300%), keyboard shortcuts (`Ctrl+T/W/L/R/D`, `F12`), fullscreen mode
+- Find in Page (`Ctrl+F`) with next/previous matches and match counts
+- Session restore with validated, crash-tolerant snapshots and a startup preference
+- HTTPS-only mode with explicit retry after a failed upgrade; certificate validation is never disabled
+- URL drag-and-drop into the current tab, page screenshots and a sanitized Reader Mode with light/dark reading themes
+- Page zoom (30%–300%), keyboard shortcuts (`Ctrl+T/W/L/R/D/F`, `Ctrl+Shift+T`, `F12`), real fullscreen mode
 - Chrome-style right-click menu: back/forward/reload, cut/copy/paste, open link in new tab, copy link, save image, search selection, inspect
+
+**Privacy**
+- Lightweight, domain-based ad/tracker blocking with a bundled fallback, safe EasyList domain-rule refreshes, trusted-site exceptions and blocked-request statistics
+- Browsing-data controls for history, cookies, cache, local storage, IndexedDB, service workers and other site storage
+- No telemetry, account or cloud synchronization
 
 **New Tab page**
 - One-click shortcuts from your bookmarks (or curated defaults)
+- Optional bookmarks bar with Chromium-compatible folder labels
 - Custom background color, show/hide shortcuts
 
 **Personalization**
-- Dark and light themes, seven accent colors applied across the whole UI
-- Startup choice: blank new tab or your own homepage URL
+- Dark, light and follow-system themes, seven accent colors applied across the whole UI
+- Optional website darkening with per-site exceptions
+- Startup choice: previous session, blank new tab or your own homepage URL
 - Default zoom level, custom downloads folder, everything persisted locally
 
 **Library**
-- History (last 200 pages), bookmarks, and a download manager with progress states
-- All data stays on your machine in localStorage — no account, no cloud, no telemetry
+- History (last 200 pages), bookmarks (last 500), and a download manager with progress, pause, resume, cancel, reveal and open actions
+- Chromium/Netscape bookmark import/export with folder hierarchy
+- Download metadata persists locally; filesystem actions use only main-process-owned records
 
 **Extensions**
-- Load unpacked Chromium extensions from a folder
-- Manifests are screened before loading: dangerous permissions (`nativeMessaging`, `debugger`, `proxy`, …), `<all_urls>` host access, and broad content-script matches are blocked
+- Load unpacked Chromium extensions from a folder, install by Chrome Web Store ID/link, or install an offline `.crx`
+- Manifests are screened before loading: dangerous permissions are rejected, broad content-script injection is rejected, and broad host access requires explicit consent
 
 ## Security model
 
@@ -48,9 +60,12 @@ Astarix is hardened on two fronts:
 **Protecting you from the web**
 - Renderer runs sandboxed with `contextIsolation`, no Node integration, and a strict Content Security Policy
 - Sensitive permissions are denied by default: geolocation, camera/mic (`media`), notifications, USB/serial/HID/Bluetooth, clipboard-read, and display-capture
-- Non-HTTP(S) navigation, redirects, popups (`allowpopups` removed), and `webview` sources are blocked; `will-attach-webview` strips preloads and locks down preferences
-- Every download goes through a Save dialog; filenames are sanitized (no path traversal, no reserved Windows names)
-- All user input (URLs, titles, suggestions, settings) is validated, length-capped, and HTML-escaped before rendering; `localStorage` data is schema-validated on load (prototype-pollution safe)
+- Non-HTTP(S) navigation, redirects, popups and webview sources are blocked; `will-attach-webview` strips preloads, removes `allowpopups`, disables nested webviews and locks down preferences
+- Every IPC handler validates the sender and its payload; file paths and download identifiers never cross from the renderer as authoritative values
+- Every download goes through a Save dialog; filenames are sanitized and duplicate default names are avoided
+- Reader Mode builds a clean DOM from text and validated links/images; website scripts and active elements are not copied
+- All user input (URLs, titles, suggestions, settings) is validated, length-capped, and rendered as text; stored data is schema-validated on load
+- Update checks use the official GitHub API; release links open only through validated main-process `shell.openExternal`
 
 **Protecting the app from tampering**
 - Production builds are obfuscated (`javascript-obfuscator`) and packaged with Electron Fuses: `RunAsNode` off, Node-options/CLI-inspect disabled, asar integrity validation on, app loads from asar only
@@ -71,6 +86,8 @@ git clone https://github.com/mrlurix/astarix-browser.git
 cd astarix-browser
 npm install
 npm start        # run in development mode
+npm test         # unit + security regression tests
+npm run test:e2e # real Electron integration tests (local fixtures)
 npm run build    # obfuscate + package -> build-staging/dist/Astarix-Browser-Portable.exe
 ```
 
@@ -95,10 +112,20 @@ astarix-browser/
 │   │   ├── dom.js          # Lazy element registry (load-order independent)
 │   │   ├── state.js        # Single source of truth + all actions
 │   │   ├── ui.js           # Pure render functions (no side effects)
-│   │   └── panels.js       # Panel/menu orchestration
+│   │   ├── panels.js       # Panel/menu orchestration
+│   │   ├── tabpool.js      # Optional capped keep-alive webviews
+│   │   ├── reader.js       # Sanitized article extraction/view
+│   │   ├── bookmark-io.js  # Inert Chromium bookmark import
+│   │   └── translation.js  # Disclosed translation providers
 │   ├── app.js              # Wiring only — events, subscriptions, boot
 │   ├── index.html
 │   └── styles.css
+├── lib/
+│   ├── adblock.js          # Domain filter matcher + safe refresh cache
+│   ├── session-store.js    # Atomic validated session persistence
+│   ├── bookmarks.js        # Shared Chromium bookmark format
+│   ├── updater.js          # Official GitHub release metadata client
+│   └── validation.js       # Main-process IPC schemas
 ├── scripts/
 │   ├── obfuscate.js        # Staging + JS obfuscation for production builds
 │   └── after-pack.js       # Electron Fuse configuration
@@ -113,15 +140,20 @@ subscribers re-render the pure views in `core/ui.js`. Nothing else touches the D
 Astarix is built to stay usable on low-end PCs:
 
 - **Automatic low-end profile** — on machines with ≤2 CPU cores or ≤4 GB RAM the app
-  switches to a 384 MB heap, a 16 MB disk cache, a single raster thread and
-  disables partial raster / back-forward cache / lazy-frame loading.
+  uses a 192 MB renderer heap limit, an 8 MB disk cache, a single raster thread and
+  disables GPU compositing, partial raster, back-forward cache and lazy-frame loading.
 - **Performance mode** (⚙ Settings → Performance) — `Auto` / `On` / `Off`.
   When active it strips animations, backdrop blur, box shadows and the logo glow,
   which removes most GPU compositing work on integrated graphics.
+- **Optional keep-alive** — disabled by default; when enabled, only 1–3 recent pages
+  remain live. Older guests are stopped and removed instead of accumulating indefinitely.
 - **Batched rendering** — store notifications are coalesced into one paint per tick.
-- **Capped memory** — max 30 tabs, 200 history entries, 50 downloads, 100 bookmarks.
+- **Capped state** — max 30 tabs, 8 pinned tabs, 200 history entries, 50 downloads and 500 bookmarks.
 - **Lazy panels** — panel contents are rendered only when opened.
 - **Spellcheck, component updates, sync and domain reliability** are disabled.
+
+The ~200 MB RAM goal is below the measured blank-Electron baseline on this project.
+Performance work therefore targets idle CPU, bounded live renderers and honest measurements rather than an unrealistic fixed RAM number.
 
 ## Tech stack
 

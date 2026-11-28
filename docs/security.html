@@ -38,8 +38,9 @@
 <div class="callout ok">The UI runs sandboxed with context isolation, no Node integration, and a strict Content Security Policy.</div>
 <ul>
   <li>Non-<code>http(s)</code> navigation, redirects and popups are blocked</li>
-  <li><code>webview</code> sources are restricted to <code>http(s)</code>; attached guests get preloads stripped and locked-down preferences</li>
-  <li>All rendered text (titles, URLs, suggestions, history) is HTML-escaped; stored data is schema-validated on load</li>
+  <li><code>webview</code> sources are restricted to <code>http(s)</code>; attached guests get preloads and <code>allowpopups</code> removed, nested webviews disabled, and locked-down preferences</li>
+  <li>Every IPC endpoint validates its sender and payload; renderer-provided paths and download IDs are never authoritative</li>
+  <li>All rendered text (titles, URLs, suggestions, history, release notes) uses text nodes; stored data is schema-validated on load</li>
 </ul>
 
 <h2 id="permission-defaults">Permission defaults</h2>
@@ -63,15 +64,29 @@
 <h2 id="extension-screening">Extension screening</h2>
 <p>Manifests are inspected <b>before</b> an extension loads. Blocked:</p>
 <ul>
-  <li>Dangerous permissions: <code>nativeMessaging</code>, <code>webRequestBlocking</code>, <code>proxy</code>, <code>debugger</code>, <code>management</code>, <code>browsingData</code>, <code>privacy</code>, <code>cookies</code>, <code>downloads</code>, <code>declarativeNetRequest*</code></li>
-  <li>Broad host access: <code>&lt;all_urls&gt;</code> and <code>*://*/*</code> in permissions or content-script matches</li>
+  <li>Dangerous permissions: <code>nativeMessaging</code>, <code>webRequestBlocking</code>, <code>proxy</code>, <code>debugger</code>, <code>management</code>, <code>browsingData</code>, <code>privacy</code>, <code>downloads</code>, <code>declarativeNetRequest*</code></li>
+  <li>Broad content-script injection into every website</li>
+  <li>Broad host access is not silently granted: it requires an explicit native consent dialog</li>
 </ul>
 
 <h2 id="downloads">Downloads</h2>
 <ul>
   <li>Every download opens a Save dialog — silent drive-by downloads are impossible</li>
   <li>Filenames are sanitized: no path traversal, no control characters, no reserved Windows names</li>
+  <li>Pause/resume/cancel/reveal/open accept only opaque IDs issued by the main process</li>
+  <li>Filesystem paths stay in main-process-owned records and cannot be supplied by a renderer</li>
 </ul>
+
+<h2 id="data-and-updates">Browsing data, filters and updates</h2>
+<ul>
+  <li>Session files contain only validated tab IDs, HTTP(S) URLs, titles and pin state; writes are atomic and corrupted files fall back safely</li>
+  <li>Filter updates accept text-only EasyList domain-anchor rules with strict size/count/time limits; regexes, scriptlets and cosmetic rules are ignored</li>
+  <li>Update checks read the official GitHub release endpoint, ignore drafts/prereleases, and never download or execute an installer</li>
+  <li>Release links are restricted to the official repository and opened with main-process <code>shell.openExternal</code></li>
+</ul>
+
+<h2 id="reader-mode">Reader Mode</h2>
+<p>Reader Mode extracts likely article text into a new sanitized DOM. It copies text and validated HTTP(S) links/images only; website scripts, event handlers and active embeds are not copied. The original document is left intact and the overlay can be exited at any time.</p>
 
 </main>
 </div>

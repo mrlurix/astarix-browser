@@ -14,8 +14,9 @@ window.Astarix = window.Astarix || {};
   // ── Tabs ───────────────────────────────────────────────────
   function renderTab(tab) {
     const div = document.createElement('div');
-    div.className = 'tab' + (tab.id === A.state.store.get().activeTabId ? ' active' : '');
+    div.className = 'tab' + (tab.id === A.state.store.get().activeTabId ? ' active' : '') + (tab.pinned ? ' pinned' : '');
     div.dataset.tabId = tab.id;
+    if (tab.pinned) div.title = tab.title || 'Pinned tab';
 
     const icon = document.createElement('div');
     icon.className = 'tab-icon';
@@ -28,6 +29,7 @@ window.Astarix = window.Astarix || {};
     const close = document.createElement('button');
     close.className = 'tab-close';
     close.textContent = '✕';
+    close.title = 'Close tab';
 
     div.appendChild(icon);
     div.appendChild(title);
@@ -35,10 +37,54 @@ window.Astarix = window.Astarix || {};
     return div;
   }
 
+  let tabMenuEl = null;
+  let tabMenuTimer = null;
+  function dismissTabMenu() {
+    if (tabMenuTimer) { clearTimeout(tabMenuTimer); tabMenuTimer = null; }
+    // Always detach, even if the element was already removed: otherwise a
+    // pending setTimeout can leave an orphan listener on document.
+    document.removeEventListener('click', dismissTabMenu);
+    if (!tabMenuEl) return;
+    tabMenuEl.remove();
+    tabMenuEl = null;
+  }
+
+  function showTabMenu(ev, tab) {
+    dismissTabMenu();
+    tabMenuEl = document.createElement('div');
+    tabMenuEl.className = 'ctx-menu';
+    const item = (label, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', (event) => {
+        event.stopPropagation();
+        dismissTabMenu();
+        fn();
+      });
+      tabMenuEl.appendChild(b);
+    };
+    item(tab.pinned ? 'Unpin tab' : 'Pin tab', () => A.state.setPinned(tab.id, !tab.pinned));
+    item('Duplicate tab', () => A.state.duplicateTab(tab.id));
+    item('Close tab', () => A.state.closeTab(tab.id));
+    item('Close other tabs', () => A.state.closeOtherTabs(tab.id));
+    item('Close tabs to the right', () => A.state.closeTabsToTheRight(tab.id));
+    tabMenuEl.style.left = Math.max(4, Math.min(ev.clientX, window.innerWidth - 190)) + 'px';
+    tabMenuEl.style.top = Math.max(4, Math.min(ev.clientY, window.innerHeight - 190)) + 'px';
+    document.body.appendChild(tabMenuEl);
+    tabMenuTimer = setTimeout(() => {
+      tabMenuTimer = null;
+      document.addEventListener('click', dismissTabMenu, { once: true });
+    }, 0);
+  }
+
   function renderTabsBar() {
+    dismissTabMenu();
     const bar = A.dom.tabsBar;
     bar.textContent = '';
-    A.state.store.get().tabs.forEach(tab => {
+    const sorted = A.state.visibleTabs ? A.state.visibleTabs() : A.state.store.get().tabs.slice();
+    const frag = document.createDocumentFragment();
+    sorted.forEach(tab => {
       const node = renderTab(tab);
       node.addEventListener('click', (e) => {
         if (!e.target.closest('.tab-close')) A.state.activateTab(tab.id);
@@ -47,8 +93,14 @@ window.Astarix = window.Astarix || {};
         e.stopPropagation();
         A.state.closeTab(tab.id);
       });
-      bar.appendChild(node);
+      node.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showTabMenu(e, tab);
+      });
+      frag.appendChild(node);
     });
+    bar.appendChild(frag);
   }
 
   function updateTabTitleView(tabId, title) {
@@ -80,6 +132,56 @@ window.Astarix = window.Astarix || {};
     });
     host.textContent = '';
     host.appendChild(frag);
+  }
+
+  // ── Bookmarks bar ──────────────────────────────────────────
+  function renderBookmarksBar() {
+    const bar = A.dom.bmBar;
+    if (!bar) return;
+    const st = A.state.store.get();
+    const list = st.bookmarks.slice(0, 40);
+    bar.textContent = '';
+    if (!list.length || !st.settings.showBookmarksBar) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const frag = document.createDocumentFragment();
+    let lastFolder = '';
+    list.forEach(b => {
+      const folder = (b.folderPath || ['Bookmarks bar']).join(' / ');
+      if (folder !== lastFolder) {
+        const label = document.createElement('span');
+        label.className = 'bm-folder';
+        label.textContent = folder;
+        frag.appendChild(label);
+        lastFolder = folder;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bm-item';
+      btn.textContent = (b.title || b.url).slice(0, 60);
+      btn.title = b.url;
+      btn.addEventListener('click', () => {
+        const current = A.state.store.get();
+        if (current.activeTabId) A.state.navigate(b.url, current.activeTabId);
+        else {
+          const id = A.state.createTab();
+          if (id != null) A.state.navigate(b.url, id);
+        }
+      });
+      btn.addEventListener('auxclick', e => {
+        if (e.button !== 1) return;
+        const id = A.state.createTab();
+        if (id != null) A.state.navigate(b.url, id);
+      });
+      btn.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        A.state.removeBookmark(b.url);
+      });
+      frag.appendChild(btn);
+    });
+    bar.appendChild(frag);
   }
 
   // ── Panel list renderers (textContent = no HTML injection) ─
@@ -131,17 +233,77 @@ window.Astarix = window.Astarix || {};
     });
   }
 
+  function formatBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
   function renderDownloads() {
     const host = A.dom.lists.downloads;
     const list = A.state.store.get().downloads;
     if (!list.length) return emptyState(host, 'No downloads yet');
     host.textContent = '';
     list.forEach(d => {
-      host.appendChild(row(
-        { text: '⬇', rowCls: 'download-item', cls: 'di-icon', titleCls: 'di-name', subCls: 'di-status' },
-        d.filename,
-        d.completed ? 'Completed' : 'In progress...'
-      ));
+      const div = document.createElement('div');
+      div.className = 'download-item dl-row';
+      const ic = document.createElement('div');
+      ic.className = 'di-icon';
+      ic.textContent = d.completed ? '✓' : (d.state === 'cancelled' || d.state === 'interrupted' ? '!' : (d.paused ? '❚❚' : '⬇'));
+      const info = document.createElement('div');
+      info.className = 'hi-info';
+      const name = document.createElement('div');
+      name.className = 'di-name';
+      name.textContent = d.filename;
+      const status = document.createElement('div');
+      status.className = 'di-status';
+      const pct = d.total > 0 ? Math.max(0, Math.min(100, Math.round((d.received / d.total) * 100))) : 0;
+      if (d.completed) status.textContent = 'Completed' + (d.total ? ' · ' + formatBytes(d.total) : '');
+      else if (d.state === 'cancelled') status.textContent = 'Cancelled';
+      else if (d.state === 'interrupted') status.textContent = 'Interrupted · metadata only';
+      else if (d.paused) status.textContent = 'Paused · ' + formatBytes(d.received);
+      else status.textContent = (d.total ? pct + '% · ' : '') + formatBytes(d.received) + (d.total ? ' / ' + formatBytes(d.total) : '');
+      const bar = document.createElement('div');
+      bar.className = 'dl-bar';
+      const fill = document.createElement('div');
+      fill.className = 'dl-fill' + (d.paused ? ' paused' : '');
+      fill.style.width = (d.completed ? 100 : pct) + '%';
+      bar.appendChild(fill);
+      info.appendChild(name);
+      info.appendChild(status);
+      info.appendChild(bar);
+
+      const actions = document.createElement('div');
+      actions.className = 'dl-actions';
+      const mk = (label, action, title) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dl-btn';
+        button.textContent = label;
+        if (title) button.title = title;
+        button.addEventListener('click', async ev => {
+          ev.stopPropagation();
+          button.disabled = true;
+          const result = await A.state.downloadAction(action, d.id);
+          if (result && result.error) toast(result.error, 'error');
+          if (!A.dom.panels.downloads.classList.contains('hidden')) renderDownloads();
+        });
+        actions.appendChild(button);
+      };
+      if (d.active) {
+        if (d.paused) mk('Resume', 'resume');
+        else mk('Pause', 'pause');
+        mk('✕', 'cancel', 'Cancel download');
+      }
+      if (d.available) {
+        mk('Show', 'reveal', 'Show in folder');
+        if (d.completed) mk('Open', 'open', 'Open with the default app');
+      }
+      div.appendChild(ic);
+      div.appendChild(info);
+      div.appendChild(actions);
+      host.appendChild(div);
     });
   }
 
@@ -228,13 +390,23 @@ window.Astarix = window.Astarix || {};
     set('set-startup', s.startup);
     set('set-homepage', s.homepage);
     chk('set-shortcuts', s.showShortcuts);
+    chk('set-bookmarks-bar', s.showBookmarksBar);
     set('set-ntp-bg', s.ntpBackground || '#000000');
     set('set-engine', s.engine);
     chk('set-suggestions', s.suggestions);
     set('set-zoom', String(s.zoom));
     set('set-downloads', s.downloadsDir);
     set('set-perf', s.perfMode);
+    chk('set-restore-session', s.restoreSession);
+    chk('set-adblock', s.adblock);
+    chk('set-https-only', s.httpsOnly);
+    chk('set-dark-sites', s.darkSites);
+    chk('set-keep-tabs', s.keepTabs);
+    set('set-keep-cap', String(s.keepAliveCap));
+    set('set-translation-provider', s.translationProvider);
+    set('set-translation-language', s.translationLanguage);
     renderPerfStatus();
+    renderAdblockStatus();
     document.querySelectorAll('#set-accent-row .swatch').forEach(b =>
       b.classList.toggle('active', b.dataset.accent === s.accent));
   }
@@ -247,8 +419,7 @@ window.Astarix = window.Astarix || {};
     el.classList.remove('on', 'off');
     if (info.active) {
       el.classList.add('on');
-      el.textContent = 'Active - animations, blur and shadows are off, and the browser runs its low-memory profile (no GPU process, 8 MB cache, small JS heap). ' +
-        'Measured on this PC: about 340 MB with 5 tabs, and well under 1% CPU while idle.';
+      el.textContent = 'Active - animations, blur and shadows are off. The low-memory Chromium profile is selected for the next restart (no GPU process, 8 MB cache, small JS heap).';
     } else {
       el.classList.add('off');
       el.textContent = 'Not active on this machine (detected ' + info.cores +
@@ -269,9 +440,43 @@ window.Astarix = window.Astarix || {};
     hint.className = cls || '';
   }
 
+  let toastTimer = null;
+  function toast(text, kind) {
+    let el = document.getElementById('app-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'app-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = String(text || '');
+    el.className = kind || '';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'hidden'; }, 2600);
+  }
+
+  function updateFindCount(result) {
+    const el = A.dom.findCount;
+    if (!el) return;
+    const data = result || {};
+    const ordinal = Number(data.activeMatchOrdinal) || 0;
+    const matches = Number(data.matches) || 0;
+    el.textContent = ordinal + '/' + matches;
+  }
+
+  function renderAdblockStatus() {
+    const el = document.getElementById('adblock-status');
+    if (!el) return;
+    const stats = A.state.store.get().adblockStats;
+    const settings = A.state.store.get().settings;
+    el.classList.toggle('on', !!settings.adblock);
+    el.textContent = settings.adblock
+      ? 'On · ' + stats.rules + ' rules · ' + stats.blocked + ' requests blocked · source: ' + stats.source
+      : 'Off · tracking and advertising requests are not filtered';
+  }
+
   A.ui = {
-    renderPerfStatus, setPerfNote,
-    renderTabsBar, updateTabTitleView, renderNtpShortcuts,
+    renderPerfStatus, setPerfNote, renderAdblockStatus, toast, updateFindCount, showTabMenu,
+    renderTabsBar, updateTabTitleView, renderNtpShortcuts, renderBookmarksBar,
     renderHistory, renderDownloads, renderBookmarks, renderExtensions, renderSettings,
   };
 })(window.Astarix);

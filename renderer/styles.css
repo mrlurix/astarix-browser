@@ -12,6 +12,7 @@
   --text-secondary: #b8afd0;
   --text-muted: #7a6d94;
   --border-color: rgba(139, 62, 255, 0.15);
+  --border: var(--border-color);
   --border-active: rgba(168, 85, 247, 0.4);
   --glass-bg: rgba(8, 8, 15, 0.9);
   --glass-border: rgba(139, 62, 255, 0.1);
@@ -25,6 +26,7 @@
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
+.hidden { display: none !important; }
 
 body {
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
@@ -897,6 +899,168 @@ body.perf-lite .sc-icon { box-shadow: none !important; }
   border-color: var(--purple-brand);
   color: var(--text-primary);
 }
+
+/* ─── Task 004 browser controls ─────────────────────────────── */
+#find-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+}
+#find-bar button {
+  width: 26px; height: 25px;
+  border: none; border-radius: 5px;
+  background: transparent; color: var(--text-secondary);
+  cursor: pointer;
+}
+#find-bar button:hover { background: var(--purple-subtle); color: var(--text-primary); }
+#find-input {
+  flex: 1; max-width: 420px;
+  height: 27px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  padding: 4px 8px;
+  outline: none;
+  font-size: 12px;
+}
+#find-count { min-width: 46px; font-size: 11px; color: var(--text-muted); text-align: center; }
+
+#bm-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 3px 8px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+#bm-bar::-webkit-scrollbar { display: none; }
+.bm-item {
+  flex-shrink: 0;
+  max-width: 170px;
+  padding: 4px 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bm-item:hover { background: var(--purple-subtle); color: var(--text-primary); }
+.bm-folder {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  padding: 0 5px;
+}
+
+.tab.pinned { min-width: 46px; max-width: 46px; padding: 0 6px; }
+.tab.pinned .tab-title { display: none; }
+.tab.pinned .tab-icon { margin: 0 auto; }
+.tab.pinned .tab-close { position: absolute; right: -2px; top: -2px; background: var(--bg-secondary); border-radius: 50%; }
+.ctx-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 184px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  box-shadow: var(--shadow-card);
+}
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.ctx-menu button:hover { background: var(--purple-subtle); color: var(--text-primary); }
+
+#content.drop-target { box-shadow: inset 0 0 0 3px var(--purple-brand); }
+webview.tab-slot { position: absolute; inset: 0; width: 100%; height: 100%; border: none; visibility: hidden; display: none; }
+webview.tab-slot.active { visibility: visible; display: block; }
+
+.dl-row { align-items: flex-start; cursor: default; }
+.dl-bar { height: 3px; border-radius: 2px; background: var(--bg-tertiary); margin-top: 6px; overflow: hidden; }
+.dl-fill { height: 100%; background: var(--purple-brand); transition: width .2s linear; }
+.dl-fill.paused { background: var(--text-muted); }
+.dl-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 110px; }
+.dl-btn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.dl-btn:hover { color: var(--text-primary); border-color: var(--purple-brand); }
+.dl-btn:disabled { opacity: .5; cursor: default; }
+
+#app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 120;
+  max-width: min(560px, 90vw);
+  padding: 9px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  font-size: 12px;
+  line-height: 1.45;
+}
+#app-toast.error { border-color: rgba(239,68,68,.5); color: #ef4444; }
+
+#hamburger-menu { overflow-y: auto; scrollbar-width: thin; }
+.setting-note { color: var(--text-muted); font-size: 11px; line-height: 1.5; margin: 5px 0 8px; }
+.setting-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.mini-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.mini-btn:hover { color: var(--text-primary); border-color: var(--purple-brand); }
+.mini-btn:disabled { opacity: .5; cursor: default; }
+.check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--text-secondary); font-size: 12px; }
+.check-row input { accent-color: var(--purple-brand); }
+#adblock-status.on { color: #34d399; }
+
+#about-panel .panel-body { display: block; overflow-y: auto; text-align: left; padding: 22px 18px; }
+#about-panel .about-logo { display: block; margin: 0 auto 10px; }
+#about-panel .about-name, #about-panel .about-ver { text-align: center; }
+.about-update { width: 100%; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border-color); font-size: 11.5px; color: var(--text-secondary); line-height: 1.5; }
+.about-update .panel-btn { margin-top: 7px; }
+.update-notes { max-height: 130px; overflow-y: auto; white-space: pre-wrap; color: var(--text-muted); font-size: 10.5px; margin-top: 5px; }
 
 .setting-note {
   font-size: 11.5px;

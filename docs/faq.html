@@ -35,14 +35,32 @@
 <p class="subtitle">Short answers to common questions.</p>
 
 <h2 id="where-is-my-data">Where is my data stored?</h2>
-<p>History, bookmarks, extensions and settings stay on your machine in the app profile. Nothing is uploaded anywhere — there is no account and no telemetry.</p>
+<p>History, bookmarks, download metadata, extensions and settings stay on your machine in the app profile. There is no account or telemetry. Optional search suggestions, filter updates and translation make separate network requests when you use them.</p>
 
 <h2 id="smartscreen-warning">Windows shows a SmartScreen warning?</h2>
 <p>The portable build is unsigned, so SmartScreen may warn on first run.</p>
 <div class="callout warn">This is expected for unsigned software. Click <code>More info</code>, then <code>Run anyway</code> — or build from source if you prefer.</div>
 
 <h2 id="chrome-web-store">Can I install extensions from the Chrome Web Store?</h2>
-<p>No. Only unpacked extension folders can be loaded (<code>⋮ → Extensions → Load Extension</code>), and each manifest is screened for dangerous permissions first.</p>
+<p>Yes. Paste an extension ID or Chrome Web Store link in <code>⋮ → Extensions</code>, load an unpacked folder, or choose an offline <code>.crx</code>. Every path uses the same permission screening. Dangerous permissions and broad content-script injection are rejected; broad host access requires explicit consent.</p>
+
+<h2 id="pdf-support">Can I view PDF files?</h2>
+<p>Yes. HTTP(S) PDF links use Chromium's built-in multi-page PDF viewer, including page navigation, zoom and download. Direct <code>file://</code> navigation is intentionally blocked; use an HTTP(S) PDF link or a local test server.</p>
+
+<h2 id="keep-tabs">Why does switching tabs reload the page?</h2>
+<p>That is the default low-memory behavior. Enable <code>⚙ Settings → Performance → Keep tabs loaded</code> to retain 1–3 recent pages. Older live pages are evicted, so memory does not grow with every open tab.</p>
+
+<h2 id="session-restore">How does session restore work?</h2>
+<p>With <code>Continue previous session</code> selected, Astarix restores validated open tabs and the active tab. Corrupt entries and non-HTTP(S) URLs are discarded. Session snapshots do not include cookies, form values or website storage.</p>
+
+<h2 id="translation-privacy">Does translation send page content to another company?</h2>
+<p>The Google Translate web provider receives the page URL and may retrieve the page content. Astarix shows a disclosure and asks for confirmation before opening a new translation tab. No API key is stored.</p>
+
+<h2 id="multiple-profiles">Are multiple isolated profiles supported?</h2>
+<p>Not in v1.4.0. Profiles require a separate review of every session/partition use and are intentionally deferred rather than shipping partial isolation.</p>
+
+<h2 id="update-check">How do updates work?</h2>
+<p><code>⋮ → Check for Updates</code> reads the official GitHub release endpoint. Drafts and prereleases are ignored. Astarix never downloads or runs an installer automatically; the official release page opens through a validated main-process action.</p>
 
 <h2 id="ftp-support">FTP support?</h2>
 <p>No. Astarix supports <code>http</code> and <code>https</code> only — anything else in the address bar becomes a search.</p>

@@ -1,9 +1,14 @@
-﻿const { app, BrowserWindow, session, ipcMain, dialog, webContents, Menu, clipboard } = require('electron');
+﻿const { app, BrowserWindow, session, ipcMain, dialog, webContents, Menu, clipboard, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const storeClient = require('./lib/store-client');
 const { parseCrx, extractZip } = require('./lib/crx');
 const { screenManifest } = require('./lib/extension-guard');
+const sessionStore = require('./lib/session-store');
+const adblock = require('./lib/adblock');
+const updater = require('./lib/updater');
+const bookmarkFormat = require('./lib/bookmarks');
+const validation = require('./lib/validation');
 
 let mainWindow;
 // A single pending save path was a race: any other download that started in
@@ -11,6 +16,42 @@ let mainWindow;
 // expires quickly, so an unrelated download can never be written there.
 let pendingSave = null; // { path, url, ts }
 let customDownloadsDir = '';
+let httpsOnly = false;
+let activeWebContentsId = 0;
+let closing = false;
+let sessionSnapshot = sessionStore.emptySession();
+let sessionWriteTimer = null;
+const activeDownloads = new Map();
+const completedDownloads = new Map();
+const httpOverrides = new Map();
+const upgradeFailures = new Map();
+const { canonicalHttpUrl, httpsUrlOf } = validation;
+
+let adblockEnabled = true;
+let trustedSites = [];
+let adblockRules = new Set(adblock.BUILTIN_RULES);
+let adblockUpdatedAt = 0;
+let adblockSource = 'builtin';
+let adblockStats = { blocked: 0 };
+let adblockStatsTimer = null;
+
+function publishAdblockStats() {
+  if (adblockStatsTimer) return;
+  adblockStatsTimer = setTimeout(() => {
+    adblockStatsTimer = null;
+    sendHost('adblock-stats', {
+      blocked: adblockStats.blocked,
+      enabled: adblockEnabled,
+      rules: adblockRules.size,
+      source: adblockSource,
+      updatedAt: adblockUpdatedAt,
+    });
+  }, 250);
+  if (adblockStatsTimer.unref) adblockStatsTimer.unref();
+}
+
+const sessionFile = () => path.join(app.getPath('userData'), 'session.json');
+const adblockCacheFile = () => path.join(app.getPath('userData'), 'adblock-rules.json');
 
 // Chrome Web Store extensions are unpacked into our own app-data folder and
 // remembered here so they can be re-loaded on the next launch.
@@ -30,6 +71,12 @@ const blockedSwitches = [
   'proxy-bypass-list',
   'host-resolver-rules',
   'disable-site-isolation-trials',
+  // Certificate validation is never negotiable in a browser. Accepting these
+  // switches would turn every HTTPS-only guarantee into a silent MITM risk.
+  'ignore-certificate-errors',
+  'ignore-certificate-errors-spki-list',
+  'allow-insecure-localhost',
+  'user-data-dir',
 ];
 for (const s of blockedSwitches) {
   if (app.commandLine.hasSwitch(s)) {
@@ -112,7 +159,6 @@ function applyProcessFlags() {
     'BackForwardCache',
     'InterestFeedContentSuggestions',
     'OptimizationHints',
-    'CertificateTransparencyComponentUpdater',
     'AutofillServerCommunication',
     'MediaEngagementBypassAutoplayPolicies',
     'DialMediaRouteProvider',
@@ -169,6 +215,66 @@ function applyProcessFlags() {
 // Must run before app is ready.
 applyProcessFlags();
 
+function sendHost(channel, payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+}
+
+function flushSession() {
+  if (sessionWriteTimer) {
+    clearTimeout(sessionWriteTimer);
+    sessionWriteTimer = null;
+  }
+  try {
+    sessionStore.saveSession(sessionFile(), sessionSnapshot);
+    return true;
+  } catch (err) {
+    console.error('Session save failed:', err.message);
+    return false;
+  }
+}
+
+function queueSessionSave(snapshot) {
+  const clean = validation.sanitizeSession(snapshot);
+  if (!clean) return;
+  sessionSnapshot = clean;
+  if (sessionWriteTimer) return;
+  // Coalesce navigation bursts into one small atomic disk write.
+  sessionWriteTimer = setTimeout(() => {
+    sessionWriteTimer = null;
+    flushSession();
+  }, 700);
+  if (sessionWriteTimer.unref) sessionWriteTimer.unref();
+}
+
+function findGuestById(id) {
+  if (!validation.validWebContentsId(id)) return null;
+  if (!mainWindow || mainWindow.isDestroyed()) return null;
+  const guest = webContents.fromId(id);
+  if (!guest || guest.isDestroyed() || guest.getType() !== 'webview') return null;
+  if (!guest.hostWebContents || guest.hostWebContents.id !== mainWindow.webContents.id) return null;
+  return guest;
+}
+
+function findActiveGuest() {
+  if (activeWebContentsId) {
+    const selected = findGuestById(activeWebContentsId);
+    if (selected) return selected;
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return null;
+  return webContents.getAllWebContents().find(wc =>
+    wc.getType() === 'webview' && wc.hostWebContents && wc.hostWebContents.id === mainWindow.webContents.id
+  ) || null;
+}
+
+function applyGuestThrottling() {
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc.getType() !== 'webview') continue;
+    if (!wc.hostWebContents || !mainWindow || mainWindow.isDestroyed() || wc.hostWebContents.id !== mainWindow.webContents.id) continue;
+    const active = wc.id === activeWebContentsId;
+    try { wc.setBackgroundThrottling(!active); } catch (_) {}
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1024,
@@ -189,13 +295,13 @@ function createWindow() {
     },
   });
 
-  // Idle CPU: a page that is not visible should not keep running timers.
+  // Idle CPU: hidden guests should not keep running timers.
   const setGuestIdle = (idle) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     for (const wc of webContents.getAllWebContents()) {
       if (wc.getType() !== 'webview') continue;
       if (wc.hostWebContents && wc.hostWebContents.id === mainWindow.webContents.id) {
-        try { wc.setBackgroundThrottling(!!idle); } catch (_) {}
+        try { wc.setBackgroundThrottling(idle || wc.id !== activeWebContentsId); } catch (_) {}
       }
     }
   };
@@ -204,6 +310,40 @@ function createWindow() {
 
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' } });
+  });
+
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    if (adblockEnabled && adblock.isBlockedRequest(details, adblockRules, trustedSites)) {
+      adblockStats.blocked++;
+      publishAdblockStats();
+      callback({ cancel: true });
+      return;
+    }
+    // Main-process authority for HTTPS-only. will-navigate is not emitted for
+    // loadURL/goBack/goForward/reload or for a restored session entry, so the
+    // network layer is the only place that covers every navigation path.
+    // Electron reports the guest document as `mainFrame` (camelCase) here;
+    // accept both spellings so the guard cannot silently miss it.
+    if (httpsOnly && (details.resourceType === 'mainFrame' || details.resourceType === 'main_frame') && details.url) {
+      const url = canonicalHttpUrl(details.url);
+      if (url && url.startsWith('http:')) {
+        const id = details.webContentsId || 0;
+        const override = httpOverrides.get(id);
+        if (override && canonicalHttpUrl(override.url) === url && Date.now() - override.ts < 30000) {
+          httpOverrides.delete(id);
+          const failure = upgradeFailures.get(id);
+          if (failure && failure.http === url) upgradeFailures.delete(id);
+        } else {
+          const upgraded = httpsUrlOf(url);
+          if (!upgradeFailures.has(id) || upgradeFailures.get(id).https !== upgraded) {
+            upgradeFailures.set(id, { http: url, https: upgraded, ts: Date.now(), prompted: false });
+          }
+          callback({ redirectURL: upgraded });
+          return;
+        }
+      }
+    }
+    callback({ cancel: false });
   });
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -290,12 +430,67 @@ app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() === 'webview') {
     // Defence in depth: the renderer also guards these, but the main process
     // is the authority that cannot be bypassed by page script.
-    const isHttp = (u) => typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://'));
-    contents.on('will-redirect', (event, url) => {
-      if (!isHttp(url)) event.preventDefault();
+    const upgradeNavigation = (event, url) => {
+      const canonical = canonicalHttpUrl(url);
+      if (!canonical) { event.preventDefault(); return; }
+      if (!httpsOnly || !canonical.startsWith('http:')) return;
+      const override = httpOverrides.get(contents.id);
+      if (override && canonicalHttpUrl(override.url) === canonical && Date.now() - override.ts < 30000) {
+        httpOverrides.delete(contents.id);
+        return;
+      }
+      event.preventDefault();
+      const upgraded = httpsUrlOf(canonical);
+      if (!upgradeFailures.has(contents.id) || upgradeFailures.get(contents.id).https !== upgraded) {
+        upgradeFailures.set(contents.id, { http: canonical, https: upgraded, ts: Date.now(), prompted: false });
+      }
+      setImmediate(() => {
+        if (!contents.isDestroyed()) contents.loadURL(upgraded).catch(() => {});
+      });
+    };
+    contents.on('will-redirect', (event, url) => upgradeNavigation(event, url));
+    contents.on('will-navigate', (event, url) => upgradeNavigation(event, url));
+    contents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      const failure = upgradeFailures.get(contents.id);
+      if (!isMainFrame || errorCode === -3 || !failure || failure.https !== validatedURL) return;
+      upgradeFailures.delete(contents.id);
+      if (failure.prompted || contents.isDestroyed()) return;
+      failure.prompted = true;
+      dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'HTTPS is unavailable',
+        message: 'The secure version of this site could not be opened.',
+        detail: 'Astarix did not downgrade the connection. You can explicitly retry over HTTP. Certificate validation remains enabled.',
+        buttons: ['Retry over HTTP', 'Stay on HTTPS'],
+        defaultId: 1,
+        cancelId: 1,
+      }).then(result => {
+        if (result.response !== 0 || contents.isDestroyed()) return;
+        httpOverrides.set(contents.id, { url: failure.http, ts: Date.now() });
+        contents.loadURL(failure.http).catch(() => {});
+      }).catch(() => {});
     });
-    contents.on('will-navigate', (event, url) => {
-      if (!isHttp(url)) event.preventDefault();
+    // Do not clear the pending failure on did-navigate: Chromium can commit an
+    // error page before did-fail-load, which would suppress the single prompt.
+    contents.on('destroyed', () => {
+      httpOverrides.delete(contents.id);
+      upgradeFailures.delete(contents.id);
+    });
+    // Keyboard focus lives inside the guest, so host document shortcuts do
+    // not see these keys. Forward only the documented browser shortcuts.
+    contents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || !input.control || input.isAutoRepeat) return;
+      const key = String(input.key || '').toLowerCase();
+      let action = '';
+      if (key === 'f') action = 'find';
+      else if (key === 't') action = input.shift ? 'reopen' : 'newtab';
+      else if (key === 'w') action = 'close';
+      else if (key === 'l') action = 'omnibox';
+      else if (key === 'r') action = 'reload';
+      else if (key === 'd') action = 'bookmark';
+      if (!action) return;
+      event.preventDefault();
+      sendHost('browser-shortcut', action);
     });
     return;
   }
@@ -313,14 +508,19 @@ app.on('web-contents-created', (_event, contents) => {
     }
     delete webPreferences.preload;
     delete webPreferences.preloadURL;
+    delete webPreferences.allowpopups;
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
     webPreferences.webSecurity = true;
+    webPreferences.webviewTag = false;
     webPreferences.allowRunningInsecureContent = false;
     webPreferences.navigateOnDragDrop = false;
     webPreferences.enableBlinkFeatures = '';
     webPreferences.experimentalFeatures = false;
+  });
+  contents.on('did-attach-webview', (_event, guest) => {
+    try { guest.setBackgroundThrottling(guest.id !== activeWebContentsId); } catch (_) {}
   });
 });
 
@@ -349,16 +549,243 @@ ipcMain.on('set-memory-saver', (event, on) => {
   } catch (_) {}
 });
 
+ipcMain.on('set-active-webview', (event, id) => {
+  if (!isTrustedSender(event) || !validation.validWebContentsId(id)) return;
+  const guest = findGuestById(id);
+  if (!guest) return;
+  activeWebContentsId = id;
+  applyGuestThrottling();
+});
+
+ipcMain.handle('get-session', (event) => {
+  if (!isTrustedSender(event)) return sessionStore.emptySession();
+  return sessionSnapshot;
+});
+
+ipcMain.on('save-session', (event, snapshot) => {
+  if (!isTrustedSender(event)) return;
+  queueSessionSave(snapshot);
+});
+
+ipcMain.handle('save-session-now', (event, snapshot) => {
+  if (!isTrustedSender(event)) return { ok: false };
+  try {
+    if (snapshot !== undefined) queueSessionSave(snapshot);
+    return { ok: flushSession() };
+  } catch (_) {
+    return { ok: false };
+  }
+});
+
+ipcMain.on('set-https-only', (event, on) => {
+  if (!isTrustedSender(event) || typeof on !== 'boolean') return;
+  httpsOnly = on;
+});
+
+ipcMain.handle('allow-http-once', (event, value) => {
+  if (!isTrustedSender(event) || !validation.isHttpUrl(value) || !value.startsWith('http://')) {
+    return { ok: false, error: 'Invalid HTTP override' };
+  }
+  const guest = findActiveGuest();
+  if (!guest) return { ok: false, error: 'No active page' };
+  httpOverrides.set(guest.id, { url: value, ts: Date.now() });
+  return { ok: true };
+});
+
+ipcMain.on('set-adblock-config', (event, enabled, sites) => {
+  if (!isTrustedSender(event)) return;
+  const config = validation.validateAdblockConfig(enabled, sites);
+  if (config.error) return;
+  adblockEnabled = config.enabled;
+  trustedSites = config.trustedSites;
+  publishAdblockStats();
+});
+
+ipcMain.handle('adblock-status', (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  return {
+    enabled: adblockEnabled,
+    trustedSites,
+    blocked: adblockStats.blocked,
+    rules: adblockRules.size,
+    source: adblockSource,
+    updatedAt: adblockUpdatedAt,
+  };
+});
+
+ipcMain.handle('update-adblock', async (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  try {
+    const result = await adblock.updateRules(adblockCacheFile());
+    adblockRules = result.rules;
+    adblockUpdatedAt = result.updatedAt;
+    adblockSource = result.source;
+    publishAdblockStats();
+    return { ok: true, rules: adblockRules.size, updatedAt: adblockUpdatedAt };
+  } catch (err) {
+    return { error: err.message || 'Could not update filters', rules: adblockRules.size, source: adblockSource };
+  }
+});
+
+ipcMain.handle('clear-browsing-data', async (event, payload) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  const options = validation.validateClearDataPayload(payload);
+  if (options.error) return options;
+  const ses = session.defaultSession;
+  const errors = [];
+  if (options.storages.length) {
+    try { await ses.clearStorageData({ storages: options.storages }); }
+    catch (err) { errors.push('Website storage: ' + err.message); }
+  }
+  if (options.clearCache) {
+    try { await ses.clearCache(); }
+    catch (err) { errors.push('Cache: ' + err.message); }
+    try { ses.clearHostResolverCache(); } catch (_) {}
+    try { ses.clearAuthCache(); } catch (_) {}
+  }
+  return { ok: errors.length === 0, errors, storages: options.storages, historyRange: options.historyRange, clearHistory: options.clearHistory };
+});
+
+ipcMain.handle('copy-page-url', (event, value) => {
+  if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed' };
+  const url = validation.publicHttpUrl(value);
+  if (!url) return { ok: false, error: 'This page does not have a valid public HTTP(S) address' };
+  clipboard.writeText(url);
+  return { ok: true };
+});
+
+ipcMain.handle('capture-page', async (event, id) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  const guest = findGuestById(id);
+  if (!guest) return { error: 'No active page' };
+  try {
+    const image = await guest.capturePage();
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save Screenshot',
+      defaultPath: path.join(customDownloadsDir || app.getPath('pictures'), 'astarix-screenshot.png'),
+      filters: [{ name: 'PNG image', extensions: ['png'] }],
+    });
+    if (canceled || !filePath) return { canceled: true };
+    await fs.promises.writeFile(filePath, image.toPNG());
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message || 'Could not capture the page' };
+  }
+});
+
+ipcMain.handle('read-bookmark-file', async (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Import Bookmarks',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Chromium bookmarks', extensions: ['html', 'htm'] },
+      { name: 'All files', extensions: ['*'] },
+    ],
+  });
+  if (picked.canceled || !picked.filePaths.length) return { canceled: true };
+  try {
+    const file = picked.filePaths[0];
+    const stat = await fs.promises.stat(file);
+    if (!stat.isFile() || stat.size > 5 * 1024 * 1024) return { error: 'Bookmark file is too large' };
+    const text = (await fs.promises.readFile(file, 'utf8')).slice(0, 5 * 1024 * 1024);
+    const checked = bookmarkFormat.validateBookmarkFile(text);
+    if (checked.error) return checked;
+    return { text };
+  } catch (err) {
+    return { error: err.message || 'Could not read the bookmark file' };
+  }
+});
+
+ipcMain.handle('write-bookmark-file', async (event, text) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  if (typeof text !== 'string' || text.length > 5 * 1024 * 1024) return { error: 'Invalid bookmark export' };
+  const picked = await dialog.showSaveDialog(mainWindow, {
+    title: 'Export Bookmarks',
+    defaultPath: path.join(customDownloadsDir || app.getPath('documents'), 'astarix-bookmarks.html'),
+    filters: [{ name: 'Chromium bookmarks', extensions: ['html'] }],
+  });
+  if (picked.canceled || !picked.filePath) return { canceled: true };
+  try {
+    await fs.promises.writeFile(picked.filePath, text, 'utf8');
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message || 'Could not write the bookmark file' };
+  }
+});
+
+ipcMain.handle('check-update', async (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  try {
+    const info = await updater.check();
+    if (!info.ok) return info;
+    return Object.assign({}, info, {
+      current: app.getVersion(),
+      updateAvailable: updater.isNewer(app.getVersion(), info.tag),
+    });
+  } catch (err) {
+    return { error: err.message || 'Could not check for updates' };
+  }
+});
+
+ipcMain.handle('open-release', async (event, value) => {
+  if (!isTrustedSender(event)) return { ok: false, error: 'Not allowed' };
+  const url = validation.validateReleaseUrl(value);
+  if (!url) return { ok: false, error: 'Invalid release link' };
+  try {
+    await shell.openExternal(url);
+    return { ok: true };
+  } catch (_) {
+    return { ok: false, error: 'Could not open the release page' };
+  }
+});
+
+ipcMain.handle('performance-metrics', (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  const metrics = app.getAppMetrics();
+  let memoryMB = 0;
+  let privateMB = 0;
+  let cpuPercent = 0;
+  for (const metric of metrics) {
+    const memory = metric.memory || {};
+    // Electron reports ProcessMetric memory values in Kilobytes.
+    memoryMB += (Number(memory.workingSetSize) || 0) / 1024;
+    privateMB += (Number(memory.privateBytes) || 0) / 1024;
+    cpuPercent += Number(metric.cpu && metric.cpu.percentCPUUsage) || 0;
+  }
+  return {
+    memoryMB: Math.round(memoryMB * 10) / 10,
+    privateMB: Math.round(privateMB * 10) / 10,
+    cpuPercent: Math.round(cpuPercent * 10) / 10,
+    processes: metrics.length,
+    version: app.getVersion(),
+  };
+});
+
 ipcMain.on('minimize', (event) => { if (isTrustedSender(event)) mainWindow?.minimize(); });
 ipcMain.on('maximize', (event) => {
   if (!isTrustedSender(event)) return;
   if (mainWindow?.isMaximized()) mainWindow.unmaximize();
   else mainWindow?.maximize();
 });
-ipcMain.on('close', (event) => { if (isTrustedSender(event)) mainWindow?.close(); });
+ipcMain.on('toggle-fullscreen', (event) => {
+  if (!isTrustedSender(event) || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setFullScreen(!mainWindow.isFullScreen());
+});
+ipcMain.handle('close', async (event) => {
+  if (!isTrustedSender(event) || closing) return false;
+  closing = true;
+  try {
+    await mainWindow.webContents.executeJavaScript('window.Astarix && window.Astarix.app && window.Astarix.app.prepareClose ? window.Astarix.app.prepareClose() : false');
+  } catch (_) {}
+  flushSession();
+  mainWindow.close();
+  return true;
+});
 ipcMain.handle('isMaximized', (event) => (isTrustedSender(event) ? !!mainWindow?.isMaximized() : false));
 function sanitizeFilename(name) {
   let n = path.basename(String(name || 'download'));
+  n = n.replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, '_');
   // Windows strips trailing dots and spaces, which can turn a harmless name
   // into a reserved device name (e.g. "CON " -> "CON").
   n = n.replace(/[. ]+$/, '');
@@ -370,25 +797,38 @@ function sanitizeFilename(name) {
   return n;
 }
 
+function uniqueDownloadPath(dir, filename) {
+  const parsed = path.parse(filename);
+  let candidate = path.join(dir, filename);
+  let index = 1;
+  while (fs.existsSync(candidate) && index < 1000) {
+    candidate = path.join(dir, parsed.name + ' (' + index + ')' + parsed.ext);
+    index++;
+  }
+  return candidate;
+}
+
 ipcMain.on('set-downloads-folder', (event, dir) => {
   if (!isTrustedSender(event)) return;
   if (typeof dir !== 'string') return;
   const t = dir.trim();
-  if (!t || t.length > 260 || t.includes('\0')) return;
-  if (!path.isAbsolute(t)) return;
+  // An empty value is a legitimate reset to the OS downloads folder.
+  if (!t) { customDownloadsDir = ''; return; }
+  if (t.length > 260 || t.includes('\0') || !path.isAbsolute(t)) return;
+  // This string is only ever used as a native dialog defaultPath, but an
+  // attacker-controlled non-directory would still be a social-engineering
+  // vector, so require a real, writable directory.
+  try {
+    if (!fs.statSync(t).isDirectory()) return;
+    fs.accessSync(t, fs.constants.W_OK);
+  } catch (_) { return; }
   customDownloadsDir = path.normalize(t);
 });
 
 ipcMain.on('open-webview-devtools', (event) => {
   if (!isTrustedSender(event)) return;
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const all = webContents.getAllWebContents();
-  for (const wc of all) {
-    if (wc.hostWebContents && wc.hostWebContents.id === mainWindow.webContents.id) {
-      wc.openDevTools();
-      return;
-    }
-  }
+  const guest = findActiveGuest();
+  if (guest) guest.openDevTools();
 });
 
 ipcMain.handle('load-extension', async (event) => {
@@ -464,6 +904,10 @@ async function askInstallConsent(consent) {
   if (consent.notable && consent.notable.length) {
     const notable = (consent.notable || []).map(p => displayText(p, 40));
     lines.push('It also asks for: ' + notable.join(', ') + '.');
+    lines.push('');
+  }
+  if (consent.localFile) {
+    lines.push('This package was chosen from your computer. Its publisher signature is NOT verified; install only files you trust.');
     lines.push('');
   }
   lines.push('Install it anyway?');
@@ -663,10 +1107,13 @@ ipcMain.handle('store-install-file', async (event) => {
 
     const probe = storeClient.installFromCrx(id, buf, storeRootDir);
     if (probe.error) return { error: probe.error, reason: probe.reason };
-    if (probe.needsConsent) {
-      const approved = await askInstallConsent(probe.consent);
-      if (!approved) return { canceled: true };
-    }
+    // A locally supplied CRX has no verified publisher. Always show a consent
+    // dialog, even when the manifest asks for no notable permission.
+    const consent = Object.assign({}, probe.consent || {}, {
+      name: probe.consent && probe.consent.name ? probe.consent.name : path.basename(filePath, '.crx'),
+      localFile: true,
+    });
+    if (!(await askInstallConsent(consent))) return { canceled: true };
     return finishStoreInstall(id, buf, true);
   });
 });
@@ -677,6 +1124,11 @@ ipcMain.handle('store-list', (event) => {
 });
 
 app.whenReady().then(() => {
+  sessionSnapshot = sessionStore.loadSession(sessionFile());
+  const loadedRules = adblock.loadRules(adblockCacheFile());
+  adblockRules = loadedRules.rules;
+  adblockUpdatedAt = loadedRules.updatedAt;
+  adblockSource = loadedRules.source;
   session.defaultSession.setSpellCheckerEnabled(false);
 
   // Default-deny. A deny-list would silently grant any permission a future
@@ -706,9 +1158,10 @@ app.whenReady().then(() => {
     }
     if (!savePath) {
       const safeName = sanitizeFilename(item.getFilename());
+      const dir = customDownloadsDir || app.getPath('downloads');
       const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
         title: 'Save File',
-        defaultPath: path.join(customDownloadsDir || app.getPath('downloads'), safeName),
+        defaultPath: uniqueDownloadPath(dir, safeName),
       });
       if (canceled || !filePath) { e.preventDefault(); return; }
       savePath = filePath;
@@ -718,13 +1171,78 @@ app.whenReady().then(() => {
 
     const win = mainWindow;
     if (!win || win.isDestroyed()) return;
-    const filename = String(item.getFilename() || 'download').slice(0, 100);
+    const id = 'dl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const filename = sanitizeFilename(item.getFilename());
     const url = String(item.getURL() || '').slice(0, 2000);
-    win.webContents.send('download-start', { filename, url });
-    item.on('done', (event, state) => {
-      if (win.isDestroyed()) return;
-      win.webContents.send('download-done', { filename, completed: state === 'completed' });
+    const record = { id, filename, url, savePath, startedAt: Date.now() };
+    activeDownloads.set(id, { item, record });
+
+    const snapshot = () => {
+      if (win.isDestroyed() || !activeDownloads.has(id)) return;
+      let received = 0, total = 0, paused = false, canResume = false;
+      try { received = item.getReceivedBytes(); total = item.getTotalBytes(); } catch (_) {}
+      try { paused = item.isPaused(); canResume = item.canResume(); } catch (_) {}
+      win.webContents.send('download-progress', {
+        id,
+        filename,
+        received: Number(received) || 0,
+        total: Number(total) || 0,
+        paused: !!paused,
+        canResume: !!canResume,
+      });
+    };
+    let lastProgress = 0;
+    item.on('updated', () => {
+      const now = Date.now();
+      if (now - lastProgress < 200) return;
+      lastProgress = now;
+      snapshot();
     });
+    item.on('done', (_event, state) => {
+      activeDownloads.delete(id);
+      if (state === 'completed') {
+        completedDownloads.set(id, record);
+        if (completedDownloads.size > 50) completedDownloads.delete(completedDownloads.keys().next().value);
+      }
+      if (win.isDestroyed()) return;
+      win.webContents.send('download-done', {
+        id,
+        filename,
+        completed: state === 'completed',
+        state,
+      });
+    });
+    win.webContents.send('download-start', { id, filename, url });
+    snapshot();
+  });
+
+  ipcMain.handle('download-action', async (event, action, id) => {
+    if (!isTrustedSender(event)) return { error: 'Not allowed' };
+    const checked = validation.validateDownloadAction(action, id);
+    if (checked.error) return checked;
+    const active = activeDownloads.get(id);
+    const completed = completedDownloads.get(id);
+    try {
+      if (action === 'reveal') {
+        const savePath = active ? active.record.savePath : completed && completed.savePath;
+        if (!savePath) return { error: 'That download is no longer available' };
+        shell.showItemInFolder(savePath);
+        return { ok: true };
+      }
+      if (action === 'open') {
+        if (!completed || !completed.savePath) return { error: 'Only completed downloads can be opened' };
+        const error = await shell.openPath(completed.savePath);
+        if (error) return { error };
+        return { ok: true };
+      }
+      if (!active) return { error: 'That download is no longer active' };
+      if (action === 'pause') active.item.pause();
+      else if (action === 'resume') active.item.resume();
+      else if (action === 'cancel') active.item.cancel();
+      return { ok: true };
+    } catch (err) {
+      return { error: err.message || 'The download action failed' };
+    }
   });
 
   restoreStoreExtensions()
@@ -732,6 +1250,9 @@ app.whenReady().then(() => {
     .finally(() => createWindow());
 });
 
+app.on('before-quit', () => flushSession());
+app.on('render-process-gone', () => flushSession());
 app.on('window-all-closed', () => {
+  flushSession();
   if (process.platform !== 'darwin') app.quit();
 });
