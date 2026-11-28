@@ -43,7 +43,18 @@ window.Astarix = window.Astarix || {};
     releasePanelContents();
   }
 
+  function positionMenu() {
+    const chrome = document.getElementById('chrome');
+    const bar = dom.bmBar;
+    const top = (chrome ? chrome.offsetHeight : 72) + (bar && !bar.classList.contains('hidden') ? bar.offsetHeight : 0) + 6;
+    dom.hamburger.style.top = top + 'px';
+    // A dynamic top (find bar / bookmarks bar) needs a matching max height,
+    // otherwise the lower menu items are clipped off-screen.
+    dom.hamburger.style.maxHeight = Math.max(120, window.innerHeight - top - 12) + 'px';
+  }
+
   function toggleMenu() {
+    positionMenu();
     const show = dom.hamburger.classList.contains('hidden');
     dom.hamburger.classList.toggle('hidden', !show);
     dom.menuOverlay.classList.toggle('hidden', !show);

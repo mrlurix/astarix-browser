@@ -10,7 +10,13 @@ window.Astarix = window.Astarix || {};
   const byId = (id) => document.getElementById(id);
 
   A.dom = {
-    get webview() { return byId('webview'); },
+    get webview() { return A.activeWebview || byId('webview'); },
+    get baseWebview() { return byId('webview'); },
+    get webviewSlots() { return Array.prototype.slice.call(document.querySelectorAll('webview')); },
+    get bmBar() { return byId('bm-bar'); },
+    get findBar() { return byId('find-bar'); },
+    get findInput() { return byId('find-input'); },
+    get findCount() { return byId('find-count'); },
     get ntp() { return byId('ntp'); },
     get ntpSearch() { return byId('ntp-search'); },
     get ntpShortcuts() { return byId('ntp-shortcuts'); },
@@ -35,6 +41,7 @@ window.Astarix = window.Astarix || {};
         extensions: byId('extensions-panel'),
         about: byId('about-panel'),
         settings: byId('settings-panel'),
+        privacy: byId('privacy-panel'),
       };
     },
     get lists() {

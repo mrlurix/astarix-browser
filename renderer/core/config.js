@@ -36,9 +36,11 @@ const LIMITS = {
   MAX_URL: 2000,
   MAX_TITLE: 200,
   MAX_TABS: 30,
+  MAX_PINNED: 8,
+  MAX_LIVE_TABS: 3,
   MAX_HISTORY: 200,
   MAX_DOWNLOADS: 50,
-  MAX_BOOKMARKS: 100,
+  MAX_BOOKMARKS: 500,
   MAX_EXTENSIONS: 20,
   MAX_STORED_ARRAY: 200,
   ZOOM_MIN: 0.3,
@@ -46,17 +48,28 @@ const LIMITS = {
 };
 
 const DEFAULT_SETTINGS = {
-  theme: 'dark',
+  theme: 'auto',
   accent: 'purple',
-  startup: 'newtab',
+  startup: 'session',
   homepage: 'https://www.google.com',
   showShortcuts: true,
+  showBookmarksBar: true,
   ntpBackground: '',
   engine: 'google',
   suggestions: true,
   zoom: 1.0,
   downloadsDir: '',
   perfMode: 'auto',
+  restoreSession: true,
+  adblock: true,
+  trustedSites: [],
+  httpsOnly: false,
+  darkSites: false,
+  darkSiteExceptions: [],
+  keepTabs: false,
+  keepAliveCap: 2,
+  translationProvider: 'google-web',
+  translationLanguage: 'en',
 };
 
 const DEFAULT_SHORTCUTS = [
@@ -68,8 +81,30 @@ const DEFAULT_SHORTCUTS = [
 
 // ── Validators ───────────────────────────────────────────────
 function isValidHttpUrl(u) {
-  return typeof u === 'string' && u.length <= LIMITS.MAX_URL &&
-    (u.startsWith('http://') || u.startsWith('https://'));
+  if (typeof u !== 'string' || !u || u.length > LIMITS.MAX_URL || /[\x00-\x1f\x7f]/.test(u)) return false;
+  try {
+    const parsed = new URL(u);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !!parsed.hostname;
+  } catch (_) {
+    return false;
+  }
+}
+
+function hostnameOf(u) {
+  if (!isValidHttpUrl(u)) return '';
+  try { return new URL(u).hostname.toLowerCase().replace(/\.$/, ''); } catch (_) { return ''; }
+}
+
+function upgradeToHttps(u) {
+  if (typeof u !== 'string') return u;
+  try {
+    const parsed = new URL(u);
+    if (parsed.protocol !== 'http:') return u;
+    parsed.protocol = 'https:';
+    return parsed.toString();
+  } catch (_) {
+    return u;
+  }
 }
 
 // Sanitize a settings object coming from storage or a change event.
@@ -85,12 +120,28 @@ function sanitizeSettings(raw) {
     if (hasEngine(legacy)) s.engine = legacy;
   }
   if (!hasEngine(s.engine)) s.engine = 'google';
-  if (s.theme !== 'dark' && s.theme !== 'light') s.theme = 'dark';
+  if (s.theme !== 'dark' && s.theme !== 'light' && s.theme !== 'auto') s.theme = 'auto';
+  if (s.startup !== 'session' && s.startup !== 'homepage' && s.startup !== 'newtab') s.startup = 'session';
   if (!ACCENT_KEYS.includes(s.accent)) s.accent = 'purple';
-  if (s.startup !== 'newtab' && s.startup !== 'homepage') s.startup = 'newtab';
   if (!isValidHttpUrl(s.homepage)) s.homepage = DEFAULT_SETTINGS.homepage;
   if (typeof s.showShortcuts !== 'boolean') s.showShortcuts = true;
+  if (typeof s.showBookmarksBar !== 'boolean') s.showBookmarksBar = true;
   if (typeof s.suggestions !== 'boolean') s.suggestions = true;
+  if (typeof s.restoreSession !== 'boolean') s.restoreSession = true;
+  if (typeof s.adblock !== 'boolean') s.adblock = true;
+  if (typeof s.httpsOnly !== 'boolean') s.httpsOnly = false;
+  if (typeof s.darkSites !== 'boolean') s.darkSites = false;
+  if (typeof s.keepTabs !== 'boolean') s.keepTabs = false;
+  if (!Number.isInteger(s.keepAliveCap)) s.keepAliveCap = 2;
+  s.keepAliveCap = Math.min(LIMITS.MAX_LIVE_TABS, Math.max(1, s.keepAliveCap));
+  s.trustedSites = Array.isArray(s.trustedSites)
+    ? Array.from(new Set(s.trustedSites.filter(x => typeof x === 'string').map(x => x.trim().toLowerCase()).filter(x => /^[a-z0-9.-]+$/.test(x) && x.length <= 253))).slice(0, 100)
+    : [];
+  s.darkSiteExceptions = Array.isArray(s.darkSiteExceptions)
+    ? Array.from(new Set(s.darkSiteExceptions.filter(x => typeof x === 'string').map(x => x.trim().toLowerCase()).filter(x => /^[a-z0-9.-]+$/.test(x) && x.length <= 253))).slice(0, 100)
+    : [];
+  if (s.translationProvider !== 'google-web' && s.translationProvider !== 'off') s.translationProvider = 'google-web';
+  if (typeof s.translationLanguage !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(s.translationLanguage)) s.translationLanguage = 'en';
   if (typeof s.ntpBackground !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(s.ntpBackground)) s.ntpBackground = '';
   if (typeof s.zoom !== 'number' || !isFinite(s.zoom)) s.zoom = 1.0;
   s.zoom = Math.min(LIMITS.ZOOM_MAX, Math.max(LIMITS.ZOOM_MIN, s.zoom));
@@ -123,7 +174,7 @@ function normalizeInput(input) {
   if (!input || input.length > LIMITS.MAX_URL) return null;
   if (/[\x00-\x1f\x7f]/.test(input)) return null;
   if (/^https?:\/\//i.test(input)) {
-    try { const u = new URL(input); return (u.protocol === 'http:' || u.protocol === 'https:') ? input : null; } catch (_) { return null; }
+    try { const u = new URL(input); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.toString() : null; } catch (_) { return null; }
   }
   if (/^localhost(:\d+)?(\/.*)?$/i.test(input)) return 'http://' + input;
   if (/^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/.*)?$/.test(input)) return 'http://' + input;
@@ -147,5 +198,5 @@ window.Astarix.config = {
   SEARCH_ENGINES, ENGINE_KEYS, ACCENTS, ACCENT_KEYS,
   LIMITS, DEFAULT_SETTINGS, DEFAULT_SHORTCUTS,
   isValidHttpUrl, sanitizeSettings, readStoredArray, writeStored, hasEngine,
-  normalizeInput, buildUrl,
+  normalizeInput, buildUrl, hostnameOf, upgradeToHttps,
 };

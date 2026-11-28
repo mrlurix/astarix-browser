@@ -14,6 +14,9 @@ module.exports = async function (context) {
     });
     console.log('Fuses applied:', exePath);
   } catch (err) {
+    // Fail closed: a portable build without ASAR integrity / RunAsNode
+    // protection must never be published as if it were hardened.
     console.error('Fuse error:', err.message);
+    throw err;
   }
 };

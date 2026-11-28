@@ -40,7 +40,9 @@
 <h2 id="appearance">Appearance</h2>
 <table>
 <tr><th>Option</th><th>Choices</th></tr>
-<tr><td>Theme</td><td><code>Dark</code> (default) or <code>Light</code></td></tr>
+<tr><td>Theme</td><td><code>Auto</code> (follow system, default), <code>Dark</code>, or <code>Light</code></td></tr>
+<tr><td>Darken light websites</td><td>Optional; separate from the browser UI theme, with per-site exceptions</td></tr>
+<tr><td>Show bookmarks bar</td><td>On/off; updates immediately when bookmarks change</td></tr>
 <tr><td>Accent Color</td><td>Purple, Blue, Green, Red, Orange, Pink, Teal</td></tr>
 </table>
 <div class="callout info">The accent color re-skins tabs, buttons, the new-tab page and highlights across the whole interface.</div>
@@ -48,8 +50,10 @@
 <h2 id="startup">Startup</h2>
 <table>
 <tr><th>Option</th><th>What it does</th></tr>
-<tr><td>Open with: New Tab</td><td>Launch with a blank new tab (default)</td></tr>
+<tr><td>Open with: Continue previous session</td><td>Restore validated open tabs and the active tab (default)</td></tr>
+<tr><td>Open with: New Tab</td><td>Launch with a blank new tab</td></tr>
 <tr><td>Open with: Homepage</td><td>Launch straight into your Homepage URL</td></tr>
+<tr><td>Restore saved session</td><td>Enable/disable use of the saved session; corrupted or unsafe entries are discarded</td></tr>
 <tr><td>Homepage URL</td><td>Any <code>http(s)</code> address, e.g. <code>https://www.google.com</code></td></tr>
 </table>
 
@@ -74,12 +78,26 @@
 <tr><td>Downloads folder</td><td>Any absolute folder path, used as the starting point for Save dialogs</td></tr>
 </table>
 
+<h2 id="privacy">Privacy &amp; protection</h2>
+<table>
+<tr><th>Option</th><th>What it does</th></tr>
+<tr><td>Ad &amp; tracker protection</td><td>Blocks known advertising/tracking subresources using a small auditable domain list; top-level pages are never blocked</td></tr>
+<tr><td>Update Filters</td><td>Downloads text rules from EasyList, accepts only bounded domain-anchor rules and caches them locally; the bundled list remains the fallback</td></tr>
+<tr><td>Trust Current Site</td><td>Adds the current hostname to a protection exception</td></tr>
+<tr><td>HTTPS-only mode</td><td>Upgrades HTTP navigation to HTTPS and never silently downgrades after failure</td></tr>
+</table>
+<p>Use <code>⋮ → Privacy &amp; Data</code> to clear history, cookies, cache, local storage, IndexedDB, service workers and other website storage. Website storage/cache are all-time operations; the age selector applies to Astarix history only. Extensions, bookmarks, downloads and settings are preserved.</p>
+
+<h2 id="translation">Translation</h2>
+<p>The built-in <code>Google Translate (web)</code> provider opens the provider in a new tab after a disclosure that the page URL and retrieved page content leave Astarix. The target language is configurable. No API key is stored and no translated HTML is injected into the browser UI.</p>
+
 <h2 id="performance">Performance</h2>
 <table>
 <tr><th>Option</th><th>What it does</th></tr>
 <tr><td>Performance mode</td><td><code>Auto</code> (default), <code>On</code>, or <code>Off</code></td></tr>
 </table>
-<div class="callout info"><code>Auto</code> turns the mode on by itself when the machine reports 2 CPU cores or less, or 2 GB of RAM or less. While active, Astarix drops animations, backdrop blur, shadows and the logo glow, which removes most of the GPU work and keeps the UI smooth on old or integrated graphics.</div>
+<div class="callout info"><code>Auto</code> turns the mode on by itself when the machine reports 2 CPU cores or less, or 4 GB of RAM or less. While active, Astarix drops animations, backdrop blur, shadows and the logo glow, and selects its low-memory Chromium profile for the next restart.</div>
+<p><code>Keep tabs loaded</code> is off by default. When enabled, only the configured 1–3 most recently used pages remain live; older guests are stopped and removed. This trades memory for faster tab switching and is never an unlimited cache.</p>
 
 <h2 id="reset-all">Reset all</h2>
 <p><code>Reset All Settings</code> at the bottom of the panel restores every option to its default value.</p>

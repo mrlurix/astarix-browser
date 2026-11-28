@@ -41,7 +41,17 @@
         <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
       </button>
     </div>
+
+    <div id="find-bar" class="hidden">
+      <button id="find-prev" title="Previous match">↑</button>
+      <button id="find-next" title="Next match">↓</button>
+      <input id="find-input" type="text" placeholder="Find in page" spellcheck="false" autocomplete="off">
+      <span id="find-count">0/0</span>
+      <button id="find-close" title="Close find bar">✕</button>
+    </div>
   </div>
+
+  <div id="bm-bar" class="hidden"></div>
 
   <div id="content">
     <webview id="webview"></webview>
@@ -109,10 +119,49 @@
     <div class="panel-body">
       <img class="about-logo" src="logo.png" alt="Astarix">
       <div class="about-name">Astarix</div>
-      <div class="about-ver">Version 1.0.0</div>
+      <div class="about-ver">Version 1.4.0</div>
       <div class="about-detail"><span class="ad-label">Engine</span><span class="ad-value">Chromium 143</span></div>
       <div class="about-detail"><span class="ad-label">Runtime</span><span class="ad-value">Electron 43</span></div>
       <div class="about-detail"><span class="ad-label">Platform</span><span class="ad-value">Windows x64</span></div>
+      <div class="about-update">
+        <div class="settings-section-title">Updates</div>
+        <div id="update-status">Not checked in this session</div>
+        <div id="update-notes" class="update-notes"></div>
+        <button class="panel-btn" id="update-check">Check for Updates</button>
+        <button class="panel-btn hidden" id="update-open">Open Official Release Page</button>
+      </div>
+      <div class="about-update">
+        <div class="settings-section-title">Resource Usage</div>
+        <div id="metrics-value">Not measured yet</div>
+        <button class="panel-btn" id="show-metrics">Measure Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="privacy-panel" class="side-panel hidden">
+    <div class="panel-header"><span class="panel-title">Privacy &amp; Data</span><button class="panel-close" id="privacy-close">✕</button></div>
+    <div class="panel-body settings-body">
+      <div class="settings-section">
+        <div class="settings-section-title">Clear Browsing Data</div>
+        <label class="check-row"><input type="checkbox" id="clear-history" checked> Browsing history</label>
+        <label class="check-row"><input type="checkbox" id="clear-cache" checked> HTTP cache</label>
+        <label class="check-row"><input type="checkbox" id="clear-cookies" checked> Cookies</label>
+        <label class="check-row"><input type="checkbox" id="clear-local"> Local storage</label>
+        <label class="check-row"><input type="checkbox" id="clear-indexed"> IndexedDB</label>
+        <label class="check-row"><input type="checkbox" id="clear-workers"> Service workers</label>
+        <label class="check-row"><input type="checkbox" id="clear-other"> Other site storage (filesystem, CacheStorage, WebSQL, shader cache)</label>
+        <div class="setting-row"><span>History age</span>
+          <select id="clear-range">
+            <option value="hour">Past hour</option>
+            <option value="day">Past day</option>
+            <option value="week">Past week</option>
+            <option value="month">Past month</option>
+            <option value="all" selected>All time</option>
+          </select>
+        </div>
+        <div class="setting-note">Website storage and cache are cleared for all time. The age selector applies only to Astarix history. Extensions, bookmarks, downloads and settings are preserved.</div>
+        <button class="settings-reset" id="clear-data-confirm">Clear Selected Data</button>
+      </div>
     </div>
   </div>
 
@@ -123,9 +172,16 @@
         <div class="settings-section-title">Appearance</div>
         <div class="setting-row"><span>Theme</span>
           <select id="set-theme">
+            <option value="auto">Auto (follow system)</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
+        </div>
+        <div class="setting-row"><span>Darken light websites</span><input type="checkbox" id="set-dark-sites"></div>
+        <div class="setting-row"><span>Show bookmarks bar</span><input type="checkbox" id="set-bookmarks-bar"></div>
+        <div class="setting-actions">
+          <button class="mini-btn" id="dark-except-current">Except current site</button>
+          <button class="mini-btn" id="clear-dark-exceptions">Clear exceptions</button>
         </div>
         <div class="setting-row"><span>Accent Color</span>
           <div class="swatch-row" id="set-accent-row">
@@ -144,11 +200,13 @@
         <div class="settings-section-title">Startup</div>
         <div class="setting-row"><span>Open with</span>
           <select id="set-startup">
+            <option value="session">Continue previous session</option>
             <option value="newtab">New Tab</option>
             <option value="homepage">Homepage</option>
           </select>
         </div>
         <div class="setting-row"><span>Homepage URL</span><input type="text" id="set-homepage" placeholder="https://example.com"></div>
+        <div class="setting-row"><span>Restore saved session</span><input type="checkbox" id="set-restore-session"></div>
       </div>
 
       <div class="settings-section">
@@ -185,6 +243,30 @@
       </div>
 
       <div class="settings-section">
+        <div class="settings-section-title">Privacy &amp; Protection</div>
+        <div class="setting-row"><span>Ad &amp; tracker protection</span><input type="checkbox" id="set-adblock"></div>
+        <div class="setting-note" id="adblock-status">On · loading filter status</div>
+        <div class="setting-actions">
+          <button class="mini-btn" id="adblock-update">Update Filters</button>
+          <button class="mini-btn" id="trust-current-site">Trust Current Site</button>
+        </div>
+        <div class="setting-row"><span>HTTPS-only mode</span><input type="checkbox" id="set-https-only"></div>
+        <div class="setting-note">HTTP addresses are upgraded to HTTPS. A failed upgrade is never silently downgraded; an explicit retry is offered.</div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Translation</div>
+        <div class="setting-row"><span>Provider</span>
+          <select id="set-translation-provider">
+            <option value="google-web">Google Translate (web)</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="setting-row"><span>Target language</span><input type="text" id="set-translation-language" value="en" maxlength="5"></div>
+        <div class="setting-note">Translation opens the provider in a new tab after disclosure. No API keys are stored and no translated HTML is injected.</div>
+      </div>
+
+      <div class="settings-section">
         <div class="settings-section-title">Performance</div>
         <div class="setting-row"><span>Performance mode</span>
           <select id="set-perf">
@@ -194,6 +276,15 @@
           </select>
         </div>
         <div class="setting-note" id="set-perf-status"></div>
+        <div class="setting-row"><span>Keep tabs loaded (optional)</span><input type="checkbox" id="set-keep-tabs"></div>
+        <div class="setting-row"><span>Live tab limit</span>
+          <select id="set-keep-cap">
+            <option value="1">1 tab</option>
+            <option value="2">2 tabs</option>
+            <option value="3">3 tabs</option>
+          </select>
+        </div>
+        <div class="setting-note">Off by default. When enabled, up to three recent pages stay loaded; older live tabs are evicted and reload when revisited.</div>
       </div>
 
       <button class="settings-reset" id="set-reset">Reset All Settings</button>
@@ -202,12 +293,22 @@
 
   <div id="menu-overlay" class="hidden"></div>
   <div id="hamburger-menu" class="hidden">
-    <div class="menu-header"><span class="menu-header-title">Astarix</span><span class="menu-header-ver">v1.0</span></div>
+    <div class="menu-header"><span class="menu-header-title">Astarix</span><span class="menu-header-ver">v1.4</span></div>
     <div class="menu-item" data-action="newtab"><div class="mi-icon">+</div><span>New Tab</span></div>
+    <div class="menu-item" data-action="reopen"><div class="mi-icon">↶</div><span>Reopen Closed Tab</span></div>
+    <div class="menu-sep"></div>
     <div class="menu-item" data-action="bookmarks"><div class="mi-icon">★</div><span>Bookmarks</span></div>
     <div class="menu-item" data-action="history"><div class="mi-icon">🕐</div><span>History</span></div>
     <div class="menu-item" data-action="downloads"><div class="mi-icon">⬇</div><span>Downloads</span></div>
     <div class="menu-item" data-action="extensions"><div class="mi-icon">🧩</div><span>Extensions</span></div>
+    <div class="menu-item" data-action="privacy"><div class="mi-icon">♙</div><span>Privacy &amp; Data</span></div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-action="copyurl"><div class="mi-icon">⧉</div><span>Copy Page Address</span></div>
+    <div class="menu-item" data-action="screenshot"><div class="mi-icon">▣</div><span>Take Screenshot</span></div>
+    <div class="menu-item" data-action="reader"><div class="mi-icon">📖</div><span>Reader Mode</span></div>
+    <div class="menu-item" data-action="translate"><div class="mi-icon">文</div><span>Translate Page</span></div>
+    <div class="menu-item" data-action="import-bm"><div class="mi-icon">↧</div><span>Import Bookmarks</span></div>
+    <div class="menu-item" data-action="export-bm"><div class="mi-icon">↥</div><span>Export Bookmarks</span></div>
     <div class="menu-sep"></div>
     <div class="menu-item" data-action="zoom-in"><div class="mi-icon">＋</div><span>Zoom In</span></div>
     <div class="menu-item" data-action="zoom-out"><div class="mi-icon">－</div><span>Zoom Out</span></div>
@@ -217,6 +318,7 @@
     <div class="menu-item" data-action="devtools"><div class="mi-icon">🛠</div><span>Developer Tools</span></div>
     <div class="menu-sep"></div>
     <div class="menu-item" data-action="settings"><div class="mi-icon">⚙</div><span>Settings</span></div>
+    <div class="menu-item" data-action="update"><div class="mi-icon">↻</div><span>Check for Updates</span></div>
     <div class="menu-item" data-action="about"><div class="mi-icon">ℹ</div><span>About Astarix</span></div>
     <div class="menu-item close-menu" data-action="exit"><div class="mi-icon">✕</div><span>Exit</span></div>
   </div>
@@ -225,8 +327,13 @@
   <script src="core/rn.js"></script>
   <script src="core/store.js"></script>
   <script src="core/config.js"></script>
+  <script src="../lib/bookmarks.js"></script>
   <script src="core/dom.js"></script>
   <script src="core/state.js"></script>
+  <script src="core/translation.js"></script>
+  <script src="core/reader.js"></script>
+  <script src="core/bookmark-io.js"></script>
+  <script src="core/tabpool.js"></script>
   <script src="core/ui.js"></script>
   <script src="core/panels.js"></script>
   <script src="core/store-ui.js"></script>
