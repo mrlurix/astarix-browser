@@ -181,8 +181,10 @@
 
 - Build نهایی پس از merge: موفق؛ Fuses و ASAR دوباره تأیید شدند؛ obfuscation ۲۴ فایل.
 - تست مجدد EXE مستقل: موفق (session محلی + سرور محلی، بدون سوئیچ دیباگ).
-- تگ: `v1.4.0` روی `6ab2fe7`.
-- Release Notes انگلیسی و Portable EXE بهعنوان Asset.
+- تگ: `v1.4.0` روی `6ab2fe7` (آخرین commit مستندسازی: `ca9d866`).
+- Release: https://github.com/mrlurix/astarix-browser/releases/tag/v1.4.0
+- Release Notes انگلیسی؛ Portable EXE بهعنوان Asset با digest `sha256:38e650b7…70335` (مطابق با Artifact محلی).
+- **وضعیت نهایی: منتشرشده و تأییدشده.**
 
 ---
 
