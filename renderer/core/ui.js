@@ -11,6 +11,43 @@ window.Astarix = window.Astarix || {};
   const C = A.config;
   const S = () => A.state.store;
 
+  // One outline icon set (1.6 stroke, 16px) for every generated row.
+  // Paths are static constants; no imported or user text ever becomes markup.
+  const ICON_PATHS = {
+    globe: ['M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M3.5 10h13', 'M10 3.5c2 2 2 11 0 13', 'M10 3.5c-2 2-2 11 0 13'],
+    bookmark: ['M5 3.5h10v13l-5-3-5 3z'],
+    puzzle: ['M3.5 3.5h5v5h-5z', 'M11.5 3.5h5v5h-5z', 'M3.5 11.5h5v5h-5z', 'M14 11.5v5', 'M11.5 14h5'],
+    download: ['M10 3v9', 'M6.5 8.5 10 12l3.5-3.5', 'M4 16h12'],
+    check: ['M4.5 10.5 8 14l7.5-8'],
+    pause: ['M7 5v10', 'M13 5v10'],
+    alert: ['M10 6v5', 'M10 14v.5', 'M10 3.5 17 16H3z'],
+  };
+  function createIcon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.6');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of ICON_PATHS[name] || ICON_PATHS.globe) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
+  function hostMonogram(url, fallback) {
+    const host = C.hostnameOf(url || '').replace(/^www\./, '');
+    const first = host[0] || '';
+    // IP hosts and localhost should not produce a digit monogram.
+    return (/[a-z]/i.test(first) ? first : 'A').toUpperCase();
+  }
+
   // ── Tabs ───────────────────────────────────────────────────
   function renderTab(tab) {
     const div = document.createElement('div');
@@ -20,7 +57,7 @@ window.Astarix = window.Astarix || {};
 
     const icon = document.createElement('div');
     icon.className = 'tab-icon';
-    icon.textContent = (tab.title && tab.title[0] ? tab.title[0] : 'A').toUpperCase();
+    icon.textContent = hostMonogram(tab.url, tab.title);
 
     const title = document.createElement('span');
     title.className = 'tab-title';
@@ -108,7 +145,8 @@ window.Astarix = window.Astarix || {};
     if (!el) return;
     const t = String(title || '').slice(0, C.LIMITS.MAX_TITLE);
     el.querySelector('.tab-title').textContent = t;
-    el.querySelector('.tab-icon').textContent = (t[0] || 'A').toUpperCase();
+    const tab = A.state.store.get().tabs.find(item => item.id === tabId);
+    el.querySelector('.tab-icon').textContent = hostMonogram(tab && tab.url, t);
   }
 
   // ── New Tab shortcuts ──────────────────────────────────────
@@ -125,7 +163,7 @@ window.Astarix = window.Astarix || {};
       btn.className = 'shortcut';
       btn.dataset.url = s.url;
       btn.innerHTML = '<div class="sc-icon"></div><span class="sc-label"></span>';
-      btn.querySelector('.sc-icon').textContent = (label[0] || '?').toUpperCase();
+      btn.querySelector('.sc-icon').textContent = hostMonogram(s.url, label);
       btn.querySelector('.sc-label').textContent = label.slice(0, C.LIMITS.MAX_TITLE);
       btn.addEventListener('click', () => A.state.navigate(s.url, A.state.createTab()));
       frag.appendChild(btn);
@@ -191,7 +229,8 @@ window.Astarix = window.Astarix || {};
 
     const ic = document.createElement('div');
     ic.className = icon.cls || 'hi-icon';
-    ic.textContent = icon.text;
+    if (icon.name) ic.appendChild(createIcon(icon.name));
+    else ic.textContent = icon.text || '';
 
     const info = document.createElement('div');
     info.className = 'hi-info';
@@ -226,7 +265,7 @@ window.Astarix = window.Astarix || {};
     if (!list.length) return emptyState(host, 'No history yet');
     host.textContent = '';
     list.forEach(item => {
-      host.appendChild(row({ text: '↗' }, item.title, item.url, () => {
+      host.appendChild(row({ name: 'globe' }, item.title, item.url, () => {
         A.panels.closePanel();
         A.state.navigate(item.url, A.state.store.get().activeTabId || A.state.createTab());
       }));
@@ -250,7 +289,11 @@ window.Astarix = window.Astarix || {};
       div.className = 'download-item dl-row';
       const ic = document.createElement('div');
       ic.className = 'di-icon';
-      ic.textContent = d.completed ? '✓' : (d.state === 'cancelled' || d.state === 'interrupted' ? '!' : (d.paused ? '❚❚' : '⬇'));
+      const iconName = d.completed ? 'check'
+        : (d.state === 'cancelled' || d.state === 'interrupted') ? 'alert'
+          : d.paused ? 'pause' : 'download';
+      ic.appendChild(createIcon(iconName));
+      ic.title = iconName;
       const info = document.createElement('div');
       info.className = 'hi-info';
       const name = document.createElement('div');
@@ -313,7 +356,7 @@ window.Astarix = window.Astarix || {};
     if (!list.length) return emptyState(host, 'No bookmarks yet');
     host.textContent = '';
     list.forEach(b => {
-      host.appendChild(row({ text: '★' }, b.title, b.url, () => {
+      host.appendChild(row({ name: 'bookmark' }, b.title, b.url, () => {
         A.panels.closePanel();
         A.state.navigate(b.url, A.state.store.get().activeTabId || A.state.createTab());
       }));
@@ -335,7 +378,7 @@ window.Astarix = window.Astarix || {};
 
       const ic = document.createElement('div');
       ic.className = 'hi-icon';
-      ic.textContent = '🧩';
+      ic.appendChild(createIcon('puzzle'));
 
       const info = document.createElement('div');
       info.className = 'hi-info';
@@ -373,7 +416,7 @@ window.Astarix = window.Astarix || {};
     });
 
     local.forEach(e => {
-      host.appendChild(row({ text: '🧩' }, e.name, e.path));
+      host.appendChild(row({ name: 'puzzle' }, e.name, e.path));
     });
   }
 
@@ -446,6 +489,7 @@ window.Astarix = window.Astarix || {};
     if (!el) {
       el = document.createElement('div');
       el.id = 'app-toast';
+      el.setAttribute('aria-live', 'polite');
       document.body.appendChild(el);
     }
     el.textContent = String(text || '');
