@@ -168,12 +168,21 @@
 | Fuses باینری (`getCurrentFuseWire`) | RunAsNode=DISABLE، EnableNodeOptionsEnvironmentVariable=DISABLE، EnableNodeCliInspectArguments=DISABLE، EnableEmbeddedAsarIntegrityValidation=ENABLE، OnlyLoadAppFromAsar=ENABLE، GrantFileProtocolExtraPrivileges=DISABLE |
 | محتوای ASAR | ۳۰ ورودی شامل `main.js`، `preload.js`، تمام `lib/*.js` و `renderer/index.html` |
 | Obfuscation staging | ۲۴ فایل obfuscate شدند (همراه main/preload و تمام renderer core/lib) |
-| Portable EXE | `build-staging\dist\Astarix-Browser-Portable.exe` → `dist\Astarix-Browser-Portable.exe`؛ SHA256 `57A28372…DEB5F2`؛ اندازه ۹۰٬۷۸۸٬۲۱۰ بایت |
+| Portable EXE | `build-staging\dist\Astarix-Browser-Portable.exe` → `dist\Astarix-Browser-Portable.exe`؛ SHA256 `38E650B731E904739B353D6A56262638177FBB5AB01268111AD4366AABF70335` (Build نهایی post-merge) |
 | تست اجرای مستقل | `node scripts/portable-check.js`: EXE با پروفایل تازه، session.json معتبر حاوی URL سرور محلی، بدون سوئیچ دیباگ — درخواست `/portable-check` مشاهده شد |
+
+### Merge
+
+- Pull Request: https://github.com/mrlurix/astarix-browser/pull/2 — **MERGED**
+- Merge commit: `6ab2fe7f4e3690ab42f21108f10ddac8202fa361`
+- شاخهٔ `master` تا `6ab2fe7` بهروز شد.
 
 ### انتشار
 
-پس از Push/PR/merge و تگ `v1.4.0` تکمیل میشود.
+- Build نهایی پس از merge: موفق؛ Fuses و ASAR دوباره تأیید شدند؛ obfuscation ۲۴ فایل.
+- تست مجدد EXE مستقل: موفق (session محلی + سرور محلی، بدون سوئیچ دیباگ).
+- تگ: `v1.4.0` روی `6ab2fe7`.
+- Release Notes انگلیسی و Portable EXE بهعنوان Asset.
 
 ---
 
