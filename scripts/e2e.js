@@ -274,11 +274,17 @@ async function main() {
     check('ad/tracker request blocked and counted', await evaluate(cdp, 'Astarix.state.store.get().adblockStats.blocked') > 0);
 
     await evaluate(cdp, `window.confirm=()=>false; Astarix.state.updateSettings({httpsOnly:true})`);
+    const promptCount = () => {
+      try { return fs.readFileSync(path.join(outputDir, 'messagebox.log'), 'utf8').length; } catch (_) { return 0; }
+    };
+    const promptsBefore = promptCount();
     const httpUrl = base + '/article?https-only=1';
     await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(httpUrl)}, Astarix.state.store.get().activeTabId)`);
     await waitFor(() => evaluate(cdp, `Astarix.state.currentTab().url.startsWith('https://')`), 10000, 'HTTPS upgrade');
     await sleep(1200);
-    check('HTTPS-only upgrades without silent downgrade', !requests.includes('/article?https-only=1') && (await evaluate(cdp, 'Astarix.state.currentTab().url')).startsWith('https://'));
+    const upgradedUrl = await evaluate(cdp, 'Astarix.state.currentTab().url');
+    check('HTTPS-only upgrades without silent downgrade', !requests.includes('/article?https-only=1') && upgradedUrl.startsWith('https://'));
+    check('failed HTTPS upgrade shows exactly one consent dialog', promptCount() - promptsBefore === 1);
     const override = await evaluate(cdp, `window.electronAPI.allowHttpOnce(${JSON.stringify(httpUrl)})`);
     await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(httpUrl)}, Astarix.state.store.get().activeTabId, {allowInsecure:true})`);
     await waitFor(() => guest(cdp, 'document.title === "Reader Test Article"'), 15000, 'explicit HTTP retry');

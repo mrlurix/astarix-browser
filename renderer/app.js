@@ -7,7 +7,6 @@
   const { dom, state, ui, panels } = A;
   const C = A.config;
   const wiredWebviews = new WeakSet();
-  const httpsPrompts = new Set();
 
   const RELOAD_ICON = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>';
   const STOP_ICON = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 18l8.5-6L6 6v12zm2-3.14L11.03 12 8 9.14v5.72zM16 6h2v12h-2z"/></svg>';
@@ -130,6 +129,14 @@
     el.addEventListener('did-start-loading', () => {
       if (A.reader) A.reader.reset(el);
       state.clearDarkSites(el);
+      // The address bar shows the secure target as soon as a load starts.
+      // The network request itself keeps its original URL so the main process
+      // can enforce the upgrade and own the failure prompt.
+      const tabId = owningTabId(el, fixedTabId);
+      const tab = tabId != null ? state.store.get().tabs.find(t => t.id === tabId) : null;
+      if (tab && tab.httpCandidate && tab.url === tab.httpCandidate && state.store.get().settings.httpsOnly) {
+        state.updateTabUrl(tabId, C.upgradeToHttps(tab.url), tab.httpCandidate);
+      }
       if (isActiveWebview(el)) dom.navBtns.reload.innerHTML = STOP_ICON;
     });
     el.addEventListener('did-stop-loading', () => {
@@ -139,17 +146,11 @@
     el.addEventListener('did-fail-load', event => {
       if (event.errorCode === -3 || !event.isMainFrame) return;
       if (!isActiveWebview(el)) return;
+      // The main process is the single authority for the HTTPS failure prompt
+      // and the one-shot HTTP override. Showing a second confirm here used to
+      // produce two dialogs and two competing loadURL calls.
       const tab = state.currentTab();
-      if (tab && tab.httpCandidate && tab.url === event.validatedURL) {
-        const key = tab.id + ':' + tab.url;
-        if (!httpsPrompts.has(key)) {
-          httpsPrompts.add(key);
-          if (httpsPrompts.size > 20) httpsPrompts.delete(httpsPrompts.values().next().value);
-          const retry = window.confirm('HTTPS could not be opened. Astarix did not downgrade silently.\n\nRetry this page over HTTP? Certificate validation will remain enabled.');
-          if (retry) state.continueInsecure(tab.id);
-        }
-        return;
-      }
+      if (tab && tab.httpCandidate && tab.url === event.validatedURL) state.clearHttpCandidate(tab.id);
       console.log('Load failed:', event.errorDescription, 'for', event.validatedURL);
     });
 
@@ -158,15 +159,13 @@
         event.preventDefault();
         return;
       }
-      if (state.store.get().settings.httpsOnly && event.url.startsWith('http://')) {
+      if (state.store.get().settings.httpsOnly && /^http:/i.test(event.url)) {
         event.preventDefault();
+        // Only record the upgraded target here. The main process performs the
+        // single load and owns the failure dialog + one-shot HTTP override.
         const upgraded = C.upgradeToHttps(event.url);
         const tabId = owningTabId(el, fixedTabId);
         if (tabId != null) state.updateTabUrl(tabId, upgraded, event.url);
-        try {
-          const pending = el.loadURL(upgraded);
-          if (pending && typeof pending.catch === 'function') pending.catch(() => {});
-        } catch (_) {}
       }
     });
 

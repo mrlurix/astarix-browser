@@ -164,10 +164,16 @@ window.Astarix = window.Astarix || {};
       btn.title = b.url;
       btn.addEventListener('click', () => {
         const current = A.state.store.get();
-        A.state.navigate(b.url, current.activeTabId || A.state.createTab());
+        if (current.activeTabId) A.state.navigate(b.url, current.activeTabId);
+        else {
+          const id = A.state.createTab();
+          if (id != null) A.state.navigate(b.url, id);
+        }
       });
       btn.addEventListener('auxclick', e => {
-        if (e.button === 1) A.state.navigate(b.url, A.state.createTab());
+        if (e.button !== 1) return;
+        const id = A.state.createTab();
+        if (id != null) A.state.navigate(b.url, id);
       });
       btn.addEventListener('contextmenu', e => {
         e.preventDefault();

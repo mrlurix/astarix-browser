@@ -97,9 +97,9 @@
 | بررسی | نتیجه |
 |---|---|
 | `npm test` | **۹۳/۹۳ موفق** |
-| `npm run test:syntax` | **۳۲ فایل** بدون خطا |
+| `npm run test:syntax` | **۳۳ فایل** بدون خطا |
 | `npm audit --omit=dev --json` | **۰ آسیبپذیری** production (۱ prod، ۳۸۱ dev) |
-| `npm run test:e2e` | **۵۳/۵۳ بررسی موفق** (Electron 43.3.0، CDP واقعی، fixture محلی) |
+| `npm run test:e2e` | **۵۴/۵۴ بررسی موفق** (Electron 43.3.0، CDP واقعی، fixture محلی) |
 | `npm run build` | موفق — obfuscation ۲۴ فایل staging، Fuses اعمالشده |
 | تأیید Portable EXE | موفق — تست اجرای مستقل با session از پیش ذخیرهشده و سرور محلی |
 
@@ -115,23 +115,23 @@
 
 | حالت | Working Set | Private | CPU | پردازشها |
 |---|---:|---:|---:|---:|
-| پنجرهٔ خالی | ۳۳۴.۰ MB | ۲۵۸.۱ MB | ۰٪ | ۴ |
-| پنج تب | ۴۳۳.۰ MB | ۲۹۱.۹ MB | ۱.۲٪ | ۵ |
-| پس از بستن پنج تب | ۴۳۴.۸ MB | ۲۹۳.۹ MB | ۰.۵٪ | ۵ |
+| پنجرهٔ خالی | ۳۳۰.۳ MB | ۲۵۶.۶ MB | ۰٪ | ۴ |
+| پنج تب | ۴۳۱.۹ MB | ۲۹۱.۳ MB | ۱.۱٪ | ۵ |
+| پس از بستن پنج تب | ۴۳۳.۸ MB | ۲۹۱.۶ MB | ۰.۳٪ | ۵ |
 
 **اندازهگیری روی فرایند طولانی و پرکار (پس از ~۵۰ سناریو، PDF، ۳۰ تب و چرخهٔ pool) — Benchmark نیست:**
 
 | حالت | Working Set | Private | CPU |
 |---|---:|---:|---:|
-| پنج تب بارگذاریشده | ۷۰۵.۸ MB | ۳۷۶.۱ MB | ۲.۵٪ |
-| پنج تب idle | ۷۰۴.۵ MB | ۳۶۷.۰ MB | ۰٪ |
-| ده تب | ۷۱۱.۶ MB | ۳۷۳.۱ MB | ۱.۹٪ |
-| پس از بستن مکرر | ۷۰۹.۰ MB | ۳۶۳.۳ MB | ۰.۵٪ |
-| keep-alive ( cap=۲ ) | ۷۲۲.۲ MB | ۳۷۷.۰ MB | ۴.۷٪ |
+| پنج تب بارگذاریشده | ۶۹۸.۴ MB | ۳۶۷.۲ MB | ۱.۸٪ |
+| پنج تب idle | ۶۹۵.۹ MB | ۳۶۰.۸ MB | ۰٪ |
+| ده تب | ۷۰۱.۴ MB | ۳۶۶.۵ MB | ۰.۹٪ |
+| پس از بستن مکرر | ۷۰۱.۴ MB | ۳۶۱.۵ MB | ۰.۳٪ |
+| keep-alive (cap=۲) | ۷۱۵.۴ MB | ۳۶۸.۹ MB | ۴.۷٪ |
 
 **تفسیر صادقانه:**
 
-- مصرف تمیز پنجرهٔ خالی ۳۳۴ MB است؛ هدف ۲۰۰ MB عملاً دستنیافتنی است و بهعنوان هدف Benchmark رد شد.
+- مصرف تمیز پنجرهٔ خالی ۳۳۰.۳ MB است؛ هدف ۲۰۰ MB عملاً دستنیافتنی است و بهعنوان هدف Benchmark رد شد.
 - حافظه با ده تب تنها ~۶ MB بالاتر از پنج تب است (کمتر از رشد خطی) و پس از بستن مکرر کاهش مییابد — نشاندهندهٔ نبود نشت واقعی.
 - CPU idle عملاً ۰٪ است؛ بالاترین CPU مربوط به بارگذاری/ترجمه/پوشل است نه حالت سکون.
 - اعداد آلودهٔ فرایند طولانی (قبلاً ≈۶۹۳ MB) جایگزین Benchmark تمیز نشدند و صرفاً بهعنوان شاهدی بر پایداری طولانیمدت ثبت میشوند.
@@ -157,6 +157,9 @@
 
 - `ee5c196` — security: harden extension screening, validation and regression coverage
 - `0869c6a` — feat: complete browser features and harden renderer lifecycle
+- `fcb854f` — test: verify portable EXE and finalize security audit report
+
+**Pull Request:** https://github.com/mrlurix/astarix-browser/pull/2 (شاخهٔ `feature/task-004-browser-completion` → `master`)
 
 ### تأیید Artifact
 

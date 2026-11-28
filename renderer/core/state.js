@@ -331,11 +331,13 @@ window.Astarix = window.Astarix || {};
     const rawUrl = C.buildUrl(input, st.engine);
     if (!C.isValidHttpUrl(rawUrl)) return;
     const opts = options || {};
-    const url = opts.allowInsecure ? rawUrl : upgradeUrl(rawUrl);
+    // The main process is the only authority that upgrades HTTP and owns the
+    // failure prompt. Loading the original URL lets onBeforeRequest cover
+    // programmatic loadURL, history and reload as well as link clicks.
+    const url = rawUrl;
     const safeTitle = input.slice(0, C.LIMITS.MAX_TITLE);
     const patch = { url, title: safeTitle };
-    if (url !== rawUrl && rawUrl.startsWith('http://')) patch.httpCandidate = rawUrl;
-    else patch.httpCandidate = '';
+    patch.httpCandidate = (!opts.allowInsecure && st.settings.httpsOnly && /^http:/i.test(rawUrl)) ? rawUrl : '';
     const tabs = st.tabs.map(t => (t.id === tabId ? Object.assign({}, t, patch) : t));
     store.set({ tabs });
     if (tabId === st.activeTabId) {
@@ -378,6 +380,10 @@ window.Astarix = window.Astarix || {};
       return Object.assign({}, t, patch);
     }) });
     if (A.tabpool) A.tabpool.noteNavigation(tabId, url);
+  }
+
+  function clearHttpCandidate(tabId) {
+    store.set({ tabs: store.get().tabs.map(t => (t.id === tabId && t.httpCandidate ? Object.assign({}, t, { httpCandidate: '' }) : t)) });
   }
 
   function updateTabTitle(tabId, title) {
@@ -841,7 +847,7 @@ window.Astarix = window.Astarix || {};
     store, persistSettings, persistBookmarks, persistDownloads, persistExtensions,
     setEngine, cycleEngine, setZoom, zoomBy,
     createTab, activateTab, closeTab, setPinned, closeOtherTabs, closeTabsToTheRight, visibleTabs, duplicateTab, restoreRecentlyClosed,
-    restoreSession, sessionSnapshot, currentTab, navigate, continueInsecure, updateTabUrl, updateTabTitle, unloadWebview, upgradeUrl, notifyActiveWebview,
+    restoreSession, sessionSnapshot, currentTab, navigate, continueInsecure, updateTabUrl, clearHttpCandidate, updateTabTitle, unloadWebview, upgradeUrl, notifyActiveWebview,
     addHistory, clearHistory, addDownload, updateDownloadProgress, completeDownload, downloadAction, clearDownloads,
     addBookmark, removeBookmark, mergeBookmarks, toggleBookmark, isBookmarked, updateBookmarkBtn,
     addExtension, updateSettings, resetSettings, applySettings, applyKeepTabs, applyPerfMode, perfModeActive, pushMemorySaver, syncMemorySaver, perfModeInfo, renderPerfBadge,

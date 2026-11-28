@@ -28,6 +28,11 @@ dialog.showOpenDialog = async () => {
   const file = process.env.ASTARIX_E2E_BOOKMARK_FILE;
   return file && fs.existsSync(file) ? { canceled: false, filePaths: [file] } : { canceled: true, filePaths: [] };
 };
-dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+dialog.showMessageBox = async () => {
+  // Count native prompts so the integration suite can prove that a failed
+  // HTTPS upgrade produces exactly one dialog (main-process authority).
+  try { fs.appendFileSync(path.join(outputDir, 'messagebox.log'), 'x'); } catch (_) {}
+  return { response: 1, checkboxChecked: false };
+};
 
 require('../main');

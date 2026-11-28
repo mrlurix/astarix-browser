@@ -322,7 +322,9 @@ function createWindow() {
     // Main-process authority for HTTPS-only. will-navigate is not emitted for
     // loadURL/goBack/goForward/reload or for a restored session entry, so the
     // network layer is the only place that covers every navigation path.
-    if (httpsOnly && details.resourceType === 'main_frame' && details.url) {
+    // Electron reports the guest document as `mainFrame` (camelCase) here;
+    // accept both spellings so the guard cannot silently miss it.
+    if (httpsOnly && (details.resourceType === 'mainFrame' || details.resourceType === 'main_frame') && details.url) {
       const url = canonicalHttpUrl(details.url);
       if (url && url.startsWith('http:')) {
         const id = details.webContentsId || 0;
@@ -468,11 +470,8 @@ app.on('web-contents-created', (_event, contents) => {
         contents.loadURL(failure.http).catch(() => {});
       }).catch(() => {});
     });
-    contents.on('did-navigate', (_event, url) => {
-      const canonical = canonicalHttpUrl(url);
-      const failure = upgradeFailures.get(contents.id);
-      if (failure && canonical === failure.https) upgradeFailures.delete(contents.id);
-    });
+    // Do not clear the pending failure on did-navigate: Chromium can commit an
+    // error page before did-fail-load, which would suppress the single prompt.
     contents.on('destroyed', () => {
       httpOverrides.delete(contents.id);
       upgradeFailures.delete(contents.id);
