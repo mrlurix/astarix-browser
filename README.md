@@ -79,8 +79,9 @@ Astarix is hardened on two fronts:
 - Update checks use the official GitHub API; release links open only through validated main-process `shell.openExternal`
 - AI credentials stay in separate main-process OS-backed slots for each provider; the renderer only sees a masked status flag, never a key
 - AI endpoints accept only http(s), remote endpoints require HTTPS, local endpoints are loopback-only and opt-in, and each connection is pinned to an address validated at request time to stop DNS rebinding
-- Page text, selected text and pasted text are sent only after an explicit action; a disclosure names the provider and endpoint first
+- Page text, selected text and pasted text are sent only after an explicit action; a disclosure names the provider and endpoint first, and the main process issues a one-time consent token that must accompany any request carrying page content
 - Page text is capped, stripped of sensitive URL parameters and wrapped as untrusted data; AI output is rendered as text and never executed
+- Network responses are capped in the pinned connection layer and provider error bodies are not returned to the interface
 - IPC sender identity, payload caps and a validated message schema apply to every AI request; redirects are refused
 
 **Protecting the app from tampering**

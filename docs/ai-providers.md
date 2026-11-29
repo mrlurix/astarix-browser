@@ -61,6 +61,8 @@ Nothing is sent automatically.
 - **Explain selection**: the right-click action places the selected text in the composer. Nothing is transmitted until you press Send. Form fields and private input values are not read automatically.
 - **Rewrite / Translate / Search assistance**: only text you paste or type. An action is disabled when the selected provider does not report the capability.
 
+After you accept the disclosure, the main process issues a one-time consent token. A request carrying page content must present that token; a renderer flag alone is rejected and a token cannot be reused.
+
 Page content is placed inside explicit delimiters and described as untrusted data. The assistant is instructed to ignore instructions found inside it. Astarix never executes AI output, never inserts it as HTML, and never claims to browse the web.
 
 ## Capabilities and limits
