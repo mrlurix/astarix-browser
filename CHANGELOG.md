@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Optional AI assistant with a provider-independent architecture, OpenAI-compatible adapter, custom endpoints and models, streaming replies, connection tests and configurable timeouts.
+- Docked assistant panel with ask, summarize, explain, rewrite and translation actions, plus a disclosure step before any page content is shared.
+- Context-menu action for selected text, browser-menu actions and a keyboard shortcut for the assistant.
+- Dedicated AI settings section with masked key status, secure credential storage, session-only fallback with explicit consent, and provider reset.
+- New Tab work desk with frequent sites, recent pages and a direct assistant entry point.
+
+### Changed
+
+- Replaced the previous interface with a distinct workbench identity: graphite and warm paper surfaces, a teal signal colour, monospaced metadata, docked library and settings panels, and a single restrained SVG icon system.
+- Settings are organised as a numbered section index with clearer spacing and accessible control names.
+- Reader Mode follows the new palette.
+
+### Security
+
+- AI credentials stay in main-process OS-backed storage and are never exposed to the renderer.
+- Provider endpoints are restricted to HTTPS, with opt-in loopback-only HTTP; private addresses and redirect targets are rejected and resolved addresses are rechecked on each request.
+- Page content requires explicit consent, is size-limited and stripped of sensitive URL parameters, and is treated as untrusted data. AI output is plain text and is never executed.
+- All AI IPC uses sender validation, capped payloads and strict schemas.
+
+### Testing
+
+- Added 16 unit tests for provider registration, validation, credentials, consent, timeouts, cancellation and streaming.
+- Expanded Electron integration coverage with a mocked local provider, including masked keys, unsafe endpoint rejection, consent acceptance and cancellation, and streamed plain-text responses.
+- Added visual QA screenshots at three viewport sizes in both themes. See `docs/ai-providers.md` for setup and privacy details.
+
 ## v1.4.0 — 2026-11-28
 
 ### Added

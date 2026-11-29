@@ -1,11 +1,11 @@
 # Astarix Browser
 
-[![Release](https://img.shields.io/github/v/release/mrlurix/astarix-browser?style=flat-square&color=8b3eff)](https://github.com/mrlurix/astarix-browser/releases/latest)
-[![License](https://img.shields.io/github/license/mrlurix/astarix-browser?style=flat-square&color=8b3eff)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/mrlurix/astarix-browser?style=flat-square&color=2f8f87)](https://github.com/mrlurix/astarix-browser/releases/latest)
+[![License](https://img.shields.io/github/license/mrlurix/astarix-browser?style=flat-square&color=2f8f87)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-8b3eff?style=flat-square)](https://github.com/mrlurix/astarix-browser/releases/latest)
 [![Website](https://img.shields.io/badge/website-astarix.mrlurix.github.io-8b3eff?style=flat-square)](https://mrlurix.github.io/astarix-browser/)
 
-A fast, private, and fully customizable desktop web browser for Windows — built on Electron 43 / Chromium 143. Browse the web, your way: dark or light theme, seven accent colors, three search engines, a personal start page, and zero telemetry.
+A fast, private, and fully customizable desktop web browser for Windows, built on Electron 43 and Chromium 143. It pairs a restrained native workbench interface with an optional AI assistant that uses a provider you configure yourself. Dark and light themes, seven accent colors, three search engines, a useful start page, and zero telemetry.
 
 🌐 **Website:** https://mrlurix.github.io/astarix-browser/
 ⬇️ **Download:** [Astarix-Browser-Portable.exe](https://github.com/mrlurix/astarix-browser/releases/latest/download/Astarix-Browser-Portable.exe) (portable, no install needed)
@@ -34,9 +34,17 @@ A fast, private, and fully customizable desktop web browser for Windows — buil
 - No telemetry, account or cloud synchronization
 
 **New Tab page**
-- One-click shortcuts from your bookmarks (or curated defaults)
+- A compact work desk with the date, a full-width search field and a direct assistant entry point
+- Frequent sites from your bookmarks and a recent-pages list, both rendered as plain text
 - Optional bookmarks bar with Chromium-compatible folder labels
 - Custom background color, show/hide shortcuts
+
+**AI assistant** (optional, disabled until you configure a provider)
+- One toolbar entry point, a docked side panel and three browser-menu actions
+- Ask questions, summarize or explain the current page, translate, rewrite text and improve search queries
+- Explicit context-menu action for selected text; nothing is sent automatically
+- OpenAI-compatible providers, custom endpoints and models, streaming replies, connection tests and configurable timeouts
+- Full privacy details and setup instructions in [docs/ai-providers.md](docs/ai-providers.md)
 
 **Personalization**
 - Dark, light and follow-system themes, seven accent colors applied across the whole UI
@@ -66,6 +74,11 @@ Astarix is hardened on two fronts:
 - Reader Mode builds a clean DOM from text and validated links/images; website scripts and active elements are not copied
 - All user input (URLs, titles, suggestions, settings) is validated, length-capped, and rendered as text; stored data is schema-validated on load
 - Update checks use the official GitHub API; release links open only through validated main-process `shell.openExternal`
+- AI credentials stay in main-process OS-backed storage; the renderer only sees a masked status flag, never a key
+- AI endpoints accept only http(s), remote endpoints require HTTPS, local endpoints are loopback-only and opt-in, and each connection is pinned to an address validated at request time to stop DNS rebinding
+- Page text, selected text and pasted text are sent only after an explicit action; a disclosure names the provider and endpoint first
+- Page text is capped, stripped of sensitive URL parameters and wrapped as untrusted data; AI output is rendered as text and never executed
+- IPC sender identity, payload caps and a validated message schema apply to every AI request; redirects are refused
 
 **Protecting the app from tampering**
 - Production builds are obfuscated (`javascript-obfuscator`) and packaged with Electron Fuses: `RunAsNode` off, Node-options/CLI-inspect disabled, asar integrity validation on, app loads from asar only
@@ -116,7 +129,8 @@ astarix-browser/
 │   │   ├── tabpool.js      # Optional capped keep-alive webviews
 │   │   ├── reader.js       # Sanitized article extraction/view
 │   │   ├── bookmark-io.js  # Inert Chromium bookmark import
-│   │   └── translation.js  # Disclosed translation providers
+│   │   ├── translation.js  # Disclosed translation providers
+│   │   └── ai-panel.js     # Lazy-loaded assistant panel and settings
 │   ├── app.js              # Wiring only — events, subscriptions, boot
 │   ├── index.html
 │   └── styles.css
@@ -125,7 +139,9 @@ astarix-browser/
 │   ├── session-store.js    # Atomic validated session persistence
 │   ├── bookmarks.js        # Shared Chromium bookmark format
 │   ├── updater.js          # Official GitHub release metadata client
-│   └── validation.js       # Main-process IPC schemas
+│   ├── validation.js       # Main-process IPC schemas
+│   └── ai/                 # Provider registry, validation, secure storage,
+│                           # streaming manager and OpenAI-compatible adapter
 ├── scripts/
 │   ├── obfuscate.js        # Staging + JS obfuscation for production builds
 │   └── after-pack.js       # Electron Fuse configuration
