@@ -306,6 +306,19 @@ test('copying provider settings redacts header values and never includes a key',
   assert.equal(copied.text.includes('[REDACTED]'), true);
 });
 
+test('a partial provider update preserves untouched fields', (t) => {
+  const { manager } = makeManager(t);
+  const before = manager.providers.getActive();
+  const result = manager.updateProvider(before.id, {
+    capabilities: Object.assign({}, before.capabilities, { translation: false }),
+  });
+  assert.equal(result.ok, true);
+  const after = manager.providers.getActive();
+  assert.equal(after.name, before.name);
+  assert.equal(after.endpoint, before.endpoint);
+  assert.equal(after.capabilities.translation, false);
+});
+
 test('a provider without model discovery keeps manual entry available', async (t) => {
   const { manager } = makeManager(t);
   const extra = manager.addProvider(definition({

@@ -659,34 +659,36 @@ ipcMain.handle('ai-clear-history', (event) => {
 function capProviderDefinition(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   const text = (value, max) => String(value == null ? '' : value).slice(0, max);
-  const list = (value) => Array.isArray(value) ? value.slice(0, 100) : [];
-  return {
-    id: text(raw.id, 40),
-    name: text(raw.name, 80),
-    description: text(raw.description, 240),
-    protocol: text(raw.protocol, 40),
-    adapterId: text(raw.adapterId, 40),
-    endpoint: text(raw.endpoint, 2000),
-    allowLocal: raw.allowLocal === true,
-    model: text(raw.model, 120),
-    modelName: raw.modelName == null ? undefined : text(raw.modelName, 120),
-    models: list(raw.models).map(model => ({
-      id: text(model && model.id, 120), name: text(model && model.name, 120),
-    })),
-    customHeaders: list(raw.customHeaders).slice(0, 16).map(header => ({
-      name: text(header && header.name, 64), value: text(header && header.value, 256),
-    })),
-    organizationId: text(raw.organizationId, 120),
-    apiVersion: text(raw.apiVersion, 60),
-    streaming: raw.streaming !== false,
-    capabilities: raw.capabilities && typeof raw.capabilities === 'object' && !Array.isArray(raw.capabilities)
-      ? Object.assign({}, raw.capabilities) : undefined,
-    enabled: raw.enabled === true,
-    temperature: typeof raw.temperature === 'number' ? raw.temperature : 0.3,
-    maxTokens: Number.isInteger(raw.maxTokens) ? raw.maxTokens : 1200,
-    timeoutMs: Number.isInteger(raw.timeoutMs) ? raw.timeoutMs : 30000,
-    presetId: text(raw.presetId, 40),
-  };
+  // Partial updates must not overwrite untouched fields with empty values.
+  const out = {};
+  const put = (key, value) => { if (raw[key] !== undefined) out[key] = value; };
+  put('id', text(raw.id, 40));
+  put('name', text(raw.name, 80));
+  put('description', text(raw.description, 240));
+  put('protocol', text(raw.protocol, 40));
+  put('adapterId', text(raw.adapterId, 40));
+  put('endpoint', text(raw.endpoint, 2000));
+  put('allowLocal', raw.allowLocal === true);
+  put('model', text(raw.model, 120));
+  put('modelName', text(raw.modelName, 120));
+  if (Array.isArray(raw.models)) out.models = raw.models.slice(0, 100).map(model => ({
+    id: text(model && model.id, 120), name: text(model && model.name, 120),
+  }));
+  if (Array.isArray(raw.customHeaders)) out.customHeaders = raw.customHeaders.slice(0, 16).map(header => ({
+    name: text(header && header.name, 64), value: text(header && header.value, 256),
+  }));
+  put('organizationId', text(raw.organizationId, 120));
+  put('apiVersion', text(raw.apiVersion, 60));
+  put('streaming', raw.streaming !== false);
+  if (raw.capabilities && typeof raw.capabilities === 'object' && !Array.isArray(raw.capabilities)) {
+    out.capabilities = Object.assign({}, raw.capabilities);
+  }
+  put('enabled', raw.enabled === true);
+  put('temperature', typeof raw.temperature === 'number' ? raw.temperature : 0.3);
+  put('maxTokens', Number.isInteger(raw.maxTokens) ? raw.maxTokens : 1200);
+  put('timeoutMs', Number.isInteger(raw.timeoutMs) ? raw.timeoutMs : 30000);
+  put('presetId', text(raw.presetId, 40));
+  return out;
 }
 
 function capProviderId(value) { return String(value || '').slice(0, 40); }
