@@ -142,7 +142,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   aiTest: () => ipcRenderer.invoke('ai-test'),
   aiChat: (payload) => ipcRenderer.invoke('ai-chat', capAiChat(payload)),
   aiCancel: (requestId) => ipcRenderer.send('ai-cancel', String(requestId || '').slice(0, 40)),
-  aiConsent: () => ipcRenderer.invoke('ai-consent'),
+  aiConsent: (context) => ipcRenderer.invoke('ai-consent', {
+    text: String((context && context.text) || '').slice(0, 24000),
+    url: String((context && context.url) || '').slice(0, 2000),
+  }),
   aiClearHistory: () => ipcRenderer.invoke('ai-clear-history'),
   copyAiText: (text) => ipcRenderer.invoke('copy-ai-text', String(text || '').slice(0, 60000)),
   aiExtractPage: () => ipcRenderer.invoke('ai-extract-page'),

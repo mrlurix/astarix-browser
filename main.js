@@ -645,9 +645,12 @@ ipcMain.on('ai-cancel', (event, requestId) => {
   aiManager.cancel(String(requestId || '').slice(0, 40));
 });
 
-ipcMain.handle('ai-consent', (event) => {
+ipcMain.handle('ai-consent', (event, payload) => {
   if (!isTrustedSender(event)) return aiDenied();
-  return aiManager.issueConsent();
+  const context = payload && typeof payload === 'object' && !Array.isArray(payload)
+    ? { text: String(payload.text || '').slice(0, 24000), url: String(payload.url || '').slice(0, 2000) }
+    : {};
+  return aiManager.issueConsent(context);
 });
 
 ipcMain.handle('ai-clear-history', (event) => {

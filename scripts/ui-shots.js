@@ -189,6 +189,7 @@ async function main() {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   await evaluate(cdp, `Astarix.state.closeTab(Astarix.state.store.get().activeTabId)`); await sleep(300);
   await evaluate(cdp, `Astarix.aiPanel.open('ask')`); await sleep(350); await shot(cdp, 'light-ai-open-panel');
+  await evaluate(cdp, `window.electronAPI.aiConfigure({enabled:true,providerId:'openai-compatible',displayName:'Mock Provider',endpoint:${JSON.stringify(origin + '/ai')},model:'mock-model',temperature:0.2,maxTokens:512,timeoutMs:10000,allowLocal:true})`);
   await evaluate(cdp, `Astarix.aiPanel.close();Astarix.panels.openPanel('settings');document.querySelector('#settings-nav button[data-target="settings-ai"]').click()`);
   await sleep(400); await shot(cdp, 'light-ai-settings');
   for (const [w, h] of sizes) {

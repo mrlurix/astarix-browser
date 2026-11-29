@@ -93,16 +93,21 @@ test('page consent requires a fresh main-process token', async (t) => {
   const denied = await manager.chat(payload, {});
   assert.equal(denied.ok, false);
   assert.equal(sent, false);
-  const token = manager.issueConsent().token;
+  const token = manager.issueConsent({ text: 'page text' }).token;
   const allowed = await manager.chat(Object.assign({}, payload, { consentToken: token }), {});
   assert.equal(allowed.ok, true);
   assert.equal(sent, true);
   const replay = await manager.chat(Object.assign({}, payload, { consentToken: token }), {});
   assert.equal(replay.ok, false);
+  const other = manager.issueConsent({ text: 'page text' }).token;
+  const swapped = await manager.chat(Object.assign({}, payload, {
+    pageContext: { consent: true, text: 'different page' }, consentToken: other,
+  }), {});
+  assert.equal(swapped.ok, false);
 });
 
 test('IPv6 transition forms cannot bypass the private-address filter', () => {
-  for (const address of ['::ffff:a9fe:a9fe', '::ffff:7f00:1', '::ffff:a00:1', '2002:a9fe:a9fe::', '64:ff9b::a9fe:a9fe']) {
+  for (const address of ['::ffff:a9fe:a9fe', '::ffff:7f00:1', '::ffff:a00:1', '2002:a9fe:a9fe::', '64:ff9b::a9fe:a9fe', '::5efe:a9fe:a9fe', '2001:db8::5efe:7f00:1', '::ffff:0:a9fe:a9fe']) {
     assert.equal(validation.isBlockedIp(address), true, address);
     assert.equal(validation.assertResolvedAddress([{ address, family: 6 }], false).ok, false, address);
   }

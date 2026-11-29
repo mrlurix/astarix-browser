@@ -209,7 +209,7 @@ window.Astarix = window.Astarix || {};
             return;
           }
           if (api.aiConsent) {
-            const grant = await api.aiConsent();
+            const grant = await api.aiConsent({ text: page.text, url: page.url || '' });
             if (grant && grant.token) request.consentToken = grant.token;
           }
           request.pageContext = { consent: true, text: page.text, url: page.url || '' };
