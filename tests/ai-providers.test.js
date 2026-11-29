@@ -262,6 +262,19 @@ test('unsupported protocols are rejected before any request', async (t) => {
   assert.match(result.error, /Unsupported protocol/);
 });
 
+test('copying provider settings redacts header values and never includes a key', (t) => {
+  const { manager } = makeManager(t);
+  const extra = manager.addProvider(definition({
+    customHeaders: [{ name: 'X-API-Key', value: 'sk-header-secret-321' }],
+  })).value;
+  manager.setProviderKey(extra.id, 'sk-stored-secret-654', 'os');
+  const copied = manager.copyProviderConfig(extra.id);
+  assert.equal(copied.ok, true);
+  assert.equal(copied.text.includes('sk-header-secret-321'), false);
+  assert.equal(copied.text.includes('sk-stored-secret-654'), false);
+  assert.equal(copied.text.includes('[REDACTED]'), true);
+});
+
 test('provider documents reject duplicate and invalid identifiers', () => {
   const one = validation.validateProviderDefinition(definition({ id: 'primary' })).value;
   const duplicate = validation.validateProvidersDocument({

@@ -616,7 +616,9 @@ async function main() {
     check('AI catalog exposes protocols, presets and key-free definitions',
       providerCatalog && providerCatalog.protocols.length === 2 && providerCatalog.presets.length >= 2
       && Array.isArray(providerCatalog.definitions) && providerCatalog.definitions.length >= 1
-      && !JSON.stringify(providerCatalog).includes('sk-'));
+      && providerCatalog.definitions.every(item => !Object.prototype.hasOwnProperty.call(item, 'key')
+        && !Object.prototype.hasOwnProperty.call(item, 'apiKey'))
+      && !JSON.stringify(providerCatalog).includes('sk-e2e-fake'));
 
     const addedProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Mock Second',description:'E2E provider',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/ai')},model:'mock-model',modelName:'Mock Model',models:[{id:'mock-model',name:'Mock Model'}],customHeaders:[{name:'X-Test',value:'e2e'}],capabilities:{streaming:true,temperature:true,maxTokens:true,translation:true,models:true},enabled:true})`);
     check('AI custom provider is added with a safe custom header',
