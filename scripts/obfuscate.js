@@ -67,6 +67,7 @@ obfuscateFile(path.join(staging, 'renderer', 'core', 'reader.js'));
 obfuscateFile(path.join(staging, 'renderer', 'core', 'bookmark-io.js'));
 obfuscateFile(path.join(staging, 'renderer', 'core', 'tabpool.js'));
 obfuscateFile(path.join(staging, 'renderer', 'core', 'ai-panel.js'));
+obfuscateFile(path.join(staging, 'renderer', 'core', 'ai-settings.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'ai-validation.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'provider-base.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'openai-compatible-provider.js'));

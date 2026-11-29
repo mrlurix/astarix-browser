@@ -292,32 +292,116 @@
 
             <div class="settings-section" id="settings-ai">
               <div class="settings-section-title">AI assistant</div>
-              <div class="setting-row"><span>Enable assistant</span><input type="checkbox" id="ai-enable"></div>
-              <div class="setting-row"><span>Provider</span><select id="ai-provider"></select></div>
-              <div class="setting-row"><span>Display name</span><input type="text" id="ai-display-name" maxlength="80"></div>
-              <div class="setting-row"><span>API endpoint</span><input type="text" id="ai-endpoint" spellcheck="false" autocomplete="off"></div>
-              <div class="setting-row"><span>Model</span><input type="text" id="ai-model" maxlength="120" spellcheck="false"></div>
-              <div class="setting-row"><span>Temperature</span><input type="number" id="ai-temperature" min="0" max="2" step="0.1"></div>
-              <div class="setting-row"><span>Max response tokens</span><input type="number" id="ai-max-tokens" min="64" max="8192" step="64"></div>
-              <div class="setting-row"><span>Request timeout (ms)</span><input type="number" id="ai-timeout" min="5000" max="120000" step="1000"></div>
-              <div class="setting-row"><span>Allow local endpoint</span><input type="checkbox" id="ai-allow-local"></div>
-              <div class="setting-note">Local HTTP endpoints are limited to loopback and must be enabled here. Remote endpoints require HTTPS. Private network addresses are blocked.</div>
-              <div class="setting-row"><span>API key</span><input type="password" id="ai-key" placeholder="Paste a key to replace the saved one" autocomplete="off" spellcheck="false"></div>
-              <div class="setting-actions">
-                <button class="mini-btn" id="ai-key-save">Save key</button>
-                <button class="mini-btn" id="ai-key-clear">Remove key</button>
-                <button class="mini-btn" id="ai-test">Test connection</button>
+              <div class="ai-subnav" role="tablist" aria-label="AI settings sections">
+                <button type="button" class="active" data-ai-tab="ai-general" role="tab" aria-selected="true"><span class="nav-num">01</span>General</button>
+                <button type="button" data-ai-tab="ai-providers" role="tab" aria-selected="false"><span class="nav-num">02</span>Providers</button>
+                <button type="button" data-ai-tab="ai-models" role="tab" aria-selected="false"><span class="nav-num">03</span>Models</button>
+                <button type="button" data-ai-tab="ai-privacy" role="tab" aria-selected="false"><span class="nav-num">04</span>Privacy</button>
+                <button type="button" data-ai-tab="ai-advanced" role="tab" aria-selected="false"><span class="nav-num">05</span>Advanced</button>
               </div>
-              <div class="setting-note" id="ai-key-status">No key stored</div>
-              <div class="setting-note" id="ai-secure-note"></div>
-              <div class="setting-note" id="ai-test-status"></div>
-              <div class="setting-note">Keys are stored with the operating system credential store when available. Astarix never sends a key to the renderer, logs it, or shows it after saving. If no credential store is available, you must explicitly choose session-only storage before a key is used.</div>
-              <div class="setting-note">Page content, selected text and pasted text are sent only after you act. Astarix discloses the provider and address first. Treat page content as untrusted data and do not send private pages.</div>
-              <div class="setting-actions">
-                <button class="mini-btn" id="ai-clear-history">Clear conversation</button>
-                <button class="mini-btn" id="ai-reset">Reset provider configuration</button>
+
+              <div class="ai-subpage active" id="ai-general" role="tabpanel">
+                <div class="setting-row"><span>Enable assistant</span><input type="checkbox" id="ai-enable"></div>
+                <div class="setting-row"><span>Provider</span><select id="ai-provider"></select></div>
+                <div class="setting-row"><span>Display name</span><input type="text" id="ai-display-name" maxlength="80"></div>
+                <div class="setting-row"><span>API endpoint</span><input type="text" id="ai-endpoint" spellcheck="false" autocomplete="off"></div>
+                <div class="setting-row"><span>Model</span><input type="text" id="ai-model" maxlength="120" spellcheck="false"></div>
+                <div class="setting-row"><span>Temperature</span><input type="number" id="ai-temperature" min="0" max="2" step="0.1"></div>
+                <div class="setting-row"><span>Max response tokens</span><input type="number" id="ai-max-tokens" min="64" max="8192" step="64"></div>
+                <div class="setting-row"><span>Request timeout (ms)</span><input type="number" id="ai-timeout" min="5000" max="120000" step="1000"></div>
+                <div class="setting-row"><span>Allow local endpoint</span><input type="checkbox" id="ai-allow-local"></div>
+                <div class="setting-note">Local HTTP endpoints are limited to loopback and must be enabled here. Remote endpoints require HTTPS. Private network addresses are blocked.</div>
+                <div class="setting-note" id="ai-save-status"></div>
+                <div class="setting-actions">
+                  <button class="mini-btn" id="ai-clear-history">Clear conversation</button>
+                  <button class="mini-btn" id="ai-reset">Reset provider configuration</button>
+                </div>
               </div>
-              <div class="setting-note" id="ai-save-status"></div>
+
+              <div class="ai-subpage" id="ai-providers" role="tabpanel" hidden>
+                <div class="ai-subhead"><span class="micro">CONFIGURED PROVIDERS</span><button type="button" class="mini-btn primary" id="ai-add-provider">Add custom provider</button></div>
+                <div class="preset-row">
+                  <label for="ai-preset-select">Preset</label>
+                  <select id="ai-preset-select"></select>
+                  <button type="button" class="mini-btn" id="ai-use-preset">Use preset</button>
+                </div>
+                <div class="setting-note">Presets fill public connection fields only. No key is saved in a preset and every value can be changed.</div>
+                <div id="ai-provider-list" class="provider-list"></div>
+
+                <form id="ai-provider-form" class="provider-form hidden" aria-label="Provider form">
+                  <div class="provider-form-title" id="ai-provider-form-title">Add custom provider</div>
+                  <div class="setting-row"><label for="ai-pd-name">Provider name</label><input type="text" id="ai-pd-name" maxlength="80" aria-label="Provider name"></div>
+                  <div class="setting-row"><label for="ai-pd-description">Description</label><input type="text" id="ai-pd-description" maxlength="240" aria-label="Provider description" placeholder="Optional"></div>
+                  <div class="setting-row"><label for="ai-pd-protocol">Protocol</label><select id="ai-pd-protocol" aria-label="Provider protocol"><option value="openai-compatible">OpenAI-compatible API</option><option value="custom-adapter">Custom Provider Adapter</option></select></div>
+                  <div class="setting-row"><label for="ai-pd-adapter">Adapter</label><select id="ai-pd-adapter" aria-label="Provider adapter"></select></div>
+                  <div class="setting-row"><label for="ai-pd-endpoint">Base URL / API endpoint</label><input type="text" id="ai-pd-endpoint" spellcheck="false" autocomplete="off" aria-label="Base URL or API endpoint"></div>
+                  <div class="setting-row"><label for="ai-pd-model">Default model</label><input type="text" id="ai-pd-model" maxlength="120" spellcheck="false" aria-label="Default model"></div>
+                  <div class="setting-row"><label for="ai-pd-model-name">Model display name</label><input type="text" id="ai-pd-model-name" maxlength="120" aria-label="Model display name" placeholder="Optional"></div>
+                  <div class="setting-row"><label for="ai-pd-key">API key</label><input type="password" id="ai-pd-key" autocomplete="off" spellcheck="false" aria-label="API key for this provider" placeholder="Leave blank to keep the saved key"></div>
+                  <div class="check-row"><input type="checkbox" id="ai-pd-allow-local"><label for="ai-pd-allow-local">Allow loopback endpoint</label></div>
+                  <div class="check-row"><input type="checkbox" id="ai-pd-enabled" checked><label for="ai-pd-enabled">Enable this provider</label></div>
+                  <details class="provider-advanced">
+                    <summary>Advanced</summary>
+                    <div class="setting-row"><label for="ai-pd-org">Organization ID</label><input type="text" id="ai-pd-org" maxlength="120" aria-label="Organization ID"></div>
+                    <div class="setting-row"><label for="ai-pd-api-version">API version</label><input type="text" id="ai-pd-api-version" maxlength="60" aria-label="API version"></div>
+                    <div class="setting-row"><label for="ai-pd-timeout">Request timeout (ms)</label><input type="number" id="ai-pd-timeout" min="5000" max="120000" step="1000" aria-label="Request timeout"></div>
+                    <div class="setting-row"><label for="ai-pd-max-tokens">Maximum output tokens</label><input type="number" id="ai-pd-max-tokens" min="64" max="8192" step="64" aria-label="Maximum output tokens"></div>
+                    <div class="setting-row"><label for="ai-pd-temperature">Temperature</label><input type="number" id="ai-pd-temperature" min="0" max="2" step="0.1" aria-label="Temperature"></div>
+                    <div class="check-row"><input type="checkbox" id="ai-pd-streaming" checked><label for="ai-pd-streaming">Streaming support</label></div>
+                    <div class="cap-grid" aria-label="Supported capabilities">
+                      <label><input type="checkbox" id="ai-cap-streaming" checked> Streaming</label>
+                      <label><input type="checkbox" id="ai-cap-temperature" checked> Temperature</label>
+                      <label><input type="checkbox" id="ai-cap-max-tokens" checked> Max tokens</label>
+                      <label><input type="checkbox" id="ai-cap-translation" checked> Translation</label>
+                      <label><input type="checkbox" id="ai-cap-models"> Model discovery</label>
+                    </div>
+                    <div class="header-head"><span class="micro">CUSTOM HEADERS</span><button type="button" class="mini-btn" id="ai-pd-add-header">Add header</button></div>
+                    <div id="ai-pd-headers" class="header-list"></div>
+                    <div class="setting-note">Authentication, host, framing and content-type headers are reserved and cannot be overridden.</div>
+                  </details>
+                  <div class="setting-actions">
+                    <button type="submit" class="mini-btn primary" id="ai-provider-save">Save provider</button>
+                    <button type="button" class="mini-btn" id="ai-provider-form-test">Test connection</button>
+                    <button type="button" class="mini-btn" id="ai-provider-cancel">Cancel</button>
+                  </div>
+                  <div class="setting-note" id="ai-provider-form-status"></div>
+                </form>
+                <div class="test-result hidden" id="ai-provider-test-result" aria-live="polite"></div>
+              </div>
+
+              <div class="ai-subpage" id="ai-models" role="tabpanel" hidden>
+                <div class="ai-subhead"><span class="micro">MODELS / <span id="ai-models-provider">Active provider</span></span><button type="button" class="mini-btn" id="ai-models-refresh">Refresh from API</button></div>
+                <div id="ai-model-list" class="model-list"></div>
+                <form id="ai-model-form" class="model-form" aria-label="Add model">
+                  <input type="text" id="ai-model-id" maxlength="120" aria-label="Model id" placeholder="Model id" spellcheck="false">
+                  <input type="text" id="ai-model-name" maxlength="120" aria-label="Model display name" placeholder="Display name">
+                  <button type="submit" class="mini-btn">Add model</button>
+                </form>
+                <div class="setting-note" id="ai-model-status"></div>
+              </div>
+
+              <div class="ai-subpage" id="ai-privacy" role="tabpanel" hidden>
+                <div class="setting-row"><span>API key</span><input type="password" id="ai-key" placeholder="Paste a key to replace the saved one" autocomplete="off" spellcheck="false" aria-label="API key"></div>
+                <div class="setting-actions">
+                  <button type="button" class="mini-btn" id="ai-key-save">Save key</button>
+                  <button type="button" class="mini-btn" id="ai-key-clear">Remove key</button>
+                  <button type="button" class="mini-btn" id="ai-test">Test connection</button>
+                </div>
+                <div class="setting-note" id="ai-key-status">No key stored</div>
+                <div class="setting-note" id="ai-secure-note"></div>
+                <div class="setting-note" id="ai-test-status"></div>
+                <div class="setting-note">Keys are stored with the operating system credential store when available. Astarix never sends a key to the renderer, logs it, or shows it after saving. If no credential store is available, you must explicitly choose session-only storage before a key is used.</div>
+                <div class="setting-note">Page content, selected text and pasted text are sent only after you act. Astarix discloses the provider and address first. Treat page content as untrusted data and do not send private pages.</div>
+              </div>
+
+              <div class="ai-subpage" id="ai-advanced" role="tabpanel" hidden>
+                <div class="setting-row"><span>Organization ID</span><input type="text" id="ai-org" maxlength="120" aria-label="Organization ID"></div>
+                <div class="setting-row"><span>API version</span><input type="text" id="ai-api-version" maxlength="60" aria-label="API version"></div>
+                <div class="setting-row"><span>Streaming</span><input type="checkbox" id="ai-streaming" aria-label="Streaming support"></div>
+                <div class="setting-row"><span>Capabilities</span><span class="cap-list" id="ai-capabilities"></span></div>
+                <div class="setting-actions"><button type="button" class="mini-btn" id="ai-copy-config">Copy non-sensitive settings</button></div>
+                <div class="setting-note" id="ai-advanced-status"></div>
+              </div>
             </div>
 
             <div class="settings-section" id="settings-downloads">

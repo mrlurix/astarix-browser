@@ -386,7 +386,12 @@
       if (!target) return;
       document.querySelectorAll('#settings-nav button').forEach(b => b.classList.toggle('active', b === button));
       target.scrollIntoView({ block: 'start', behavior: 'auto' });
-      if (button.dataset.target === 'settings-ai') ensureAiPanel().then(panel => panel && panel.refreshSettings());
+      if (button.dataset.target === 'settings-ai') {
+        Promise.all([ensureAiPanel(), ensureAiSettings()]).then(([panel, settings]) => {
+          if (settings) settings.refresh();
+          if (panel) panel.refreshSettings();
+        });
+      }
     });
   });
 
@@ -616,6 +621,19 @@
       document.head.appendChild(script);
     });
   }
+  // Provider settings are a second lazy module. Neither module contacts a
+  // provider during load; both wait for an explicit user action.
+  function ensureAiSettings() {
+    if (A.aiSettings) return Promise.resolve(A.aiSettings);
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = 'core/ai-settings.js';
+      script.onload = () => resolve(A.aiSettings || null);
+      script.onerror = () => resolve(null);
+      document.head.appendChild(script);
+    });
+  }
+
   async function openAssistant(action, text) {
     const panel = await ensureAiPanel();
     if (!panel) { ui.toast('Assistant is unavailable', 'error'); return; }

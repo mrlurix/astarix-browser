@@ -34,6 +34,14 @@ main{padding:30px 40px}nav a{color:#3153a8;margin-right:16px}</style></head><bod
 <p>This fixture page is used only for visual QA of the browser chrome. It contains ordinary text and a restrained layout so that alignment and contrast can be judged honestly.</p>
 <h2>A second section</h2><p>The browser should stay quiet while the page stays readable. Needle appears here and again below for find-in-page checks.</p></article></main></body></html>`;
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/ai/chat/completions')) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+    res.write('data: {"choices":[{"message":{"content":"ok"}}]}\n\n');
+    res.write('data: [DONE]\n\n');
+    res.end();
+    return;
+  }
+  if (req.url.startsWith('/fail-auth/')) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end('{"error":"invalid key"}'); return; }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(article);
 });
@@ -71,6 +79,37 @@ async function shot(cdp, name) {
   console.log('SHOT', label, name);
 }
 
+async function captureAiScreens(cdp, theme, w, h, origin) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await evaluate(cdp, `window.Astarix.panels.openPanel('settings');document.querySelector('#settings-nav button[data-target="settings-ai"]').click()`);
+  await sleep(350);
+  const top = () => evaluate(cdp, `document.getElementById('settings-ai').scrollIntoView({block:'start',behavior:'auto'})`);
+  await evaluate(cdp, `document.querySelector('#settings-ai .ai-subnav button[data-ai-tab="ai-general"]').click()`);
+  await top(); await sleep(120); await shot(cdp, `${theme}-ai-general-${w}x${h}`);
+  await evaluate(cdp, `document.querySelector('#settings-ai .ai-subnav button[data-ai-tab="ai-providers"]').click()`);
+  await top(); await sleep(150); await shot(cdp, `${theme}-provider-list-${w}x${h}`);
+  await evaluate(cdp, `document.getElementById('ai-add-provider').click()`);
+  await top(); await sleep(150); await shot(cdp, `${theme}-add-provider-${w}x${h}`);
+  await evaluate(cdp, `document.querySelector('#ai-provider-list button[data-action="edit"]').click()`);
+  await top(); await sleep(150); await shot(cdp, `${theme}-edit-provider-${w}x${h}`);
+  await evaluate(cdp, `document.getElementById('ai-provider-form').classList.add('hidden')`);
+  await evaluate(cdp, `(async()=>{const c=await window.electronAPI.aiProviderList();const btn=[...document.querySelectorAll('#ai-provider-list button[data-action="test"]')].find(b=>b.dataset.id===c.activeId);if(btn)btn.click();return true})()`);
+  await waitForVisible(cdp, '#ai-provider-test-result');
+  await sleep(700);
+  await top(); await shot(cdp, `${theme}-connection-test-${w}x${h}`);
+  await evaluate(cdp, `document.querySelector('#settings-ai .ai-subnav button[data-ai-tab="ai-models"]').click()`);
+  await top(); await sleep(150); await shot(cdp, `${theme}-models-${w}x${h}`);
+}
+
+async function waitForVisible(cdp, selector) {
+  for (let i = 0; i < 60; i++) {
+    const visible = await evaluate(cdp, `(()=>{const n=document.querySelector(${JSON.stringify(selector)});return !!n && !n.classList.contains('hidden')})()`).catch(() => false);
+    if (visible) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
 async function main() {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const base = `http://127.0.0.1:${server.address().port}/article`;
@@ -103,11 +142,17 @@ async function main() {
   await evaluate(cdp, `window.confirm=()=>true; Astarix.state.updateSettings({startup:'newtab',restoreSession:false,adblock:false,httpsOnly:false,keepTabs:false,theme:'dark',perfMode:'off'})`);
   await sleep(700);
 
+  const origin = base.replace(/\/article$/, '');
+  await evaluate(cdp, `window.electronAPI.aiConfigure({enabled:true,providerId:'openai-compatible',displayName:'Local fixture',endpoint:${JSON.stringify(origin + '/ai')},model:'mock-model',temperature:0.2,maxTokens:512,timeoutMs:10000,allowLocal:true})`);
+  await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Second fixture',description:'Visual QA provider',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(origin + '/ai')},model:'mock-model',modelName:'Mock Model',models:[{id:'mock-model',name:'Mock Model'},{id:'second-model',name:'Second Model'}],capabilities:{streaming:true,temperature:true,maxTokens:true,translation:true,models:true},enabled:true,allowLocal:true})`);
+
   const sizes = [[1280, 720], [1366, 768], [1920, 1080]];
   for (const [w, h] of sizes) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await sleep(400);
     await shot(cdp, `dark-ntp-${w}x${h}`);
+    await captureAiScreens(cdp, 'dark', w, h, origin);
+    await evaluate(cdp, `window.Astarix.panels.closePanel()`);
   }
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   await evaluate(cdp, `Astarix.state.createTab(); Astarix.state.navigate(${JSON.stringify(base)}, Astarix.state.store.get().activeTabId)`);
@@ -136,9 +181,21 @@ async function main() {
   if (reader && reader.active) await evaluate(cdp, `Astarix.dom.webview.executeJavaScript('window.__astarixReader && window.__astarixReader.exit()')`);
   await evaluate(cdp, `Astarix.state.updateSettings({theme:'light'})`); await sleep(500);
   await shot(cdp, 'light-tabs-article');
+  await evaluate(cdp, `window.Astarix.panels.closePanel();Astarix.state.createTab()`); await sleep(400);
+  for (const [w, h] of sizes) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await sleep(300); await shot(cdp, `light-ntp-${w}x${h}`);
+  }
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+  await evaluate(cdp, `Astarix.state.closeTab(Astarix.state.store.get().activeTabId)`); await sleep(300);
   await evaluate(cdp, `Astarix.aiPanel.open('ask')`); await sleep(350); await shot(cdp, 'light-ai-open-panel');
   await evaluate(cdp, `Astarix.aiPanel.close();Astarix.panels.openPanel('settings');document.querySelector('#settings-nav button[data-target="settings-ai"]').click()`);
   await sleep(400); await shot(cdp, 'light-ai-settings');
+  for (const [w, h] of sizes) {
+    await captureAiScreens(cdp, 'light', w, h, origin);
+    await evaluate(cdp, `window.Astarix.panels.closePanel()`);
+  }
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   await evaluate(cdp, `Astarix.panels.openPanel('settings')`); await sleep(350); await shot(cdp, 'light-settings');
   await evaluate(cdp, `Astarix.panels.closePanel(); Astarix.state.closeOtherTabs(Astarix.state.store.get().tabs[0].id); Astarix.state.closeTab(Astarix.state.store.get().activeTabId)`);
   await sleep(500); await shot(cdp, 'light-empty-state');

@@ -96,6 +96,14 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (req.url.startsWith('/ai/models') || req.url.startsWith('/models')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ data: [{ id: 'mock-model', name: 'Mock Model' }, { id: 'second-model' }] }));
+    return;
+  }
+  if (req.url.startsWith('/fail-auth/')) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end('{"error":"invalid key sk-should-never-leak"}'); return; }
+  if (req.url.startsWith('/fail-rate/')) { res.writeHead(429, { 'Content-Type': 'application/json' }); res.end('{"error":"slow down"}'); return; }
+  if (req.url.startsWith('/fail-model/')) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{"error":"unknown model"}'); return; }
   res.writeHead(404); res.end('not found');
 });
 
@@ -602,6 +610,65 @@ async function main() {
 
     await evaluate(cdp, `window.Astarix.aiPanel.close();window.electronAPI.aiClearKey();window.electronAPI.aiConfigure({enabled:false,providerId:'openai-compatible',displayName:'OpenAI-compatible',endpoint:'https://api.openai.com/v1',model:'gpt-4o-mini',temperature:0.3,maxTokens:1200,timeoutMs:30000,allowLocal:false})`);
     check('AI panel closes and persists its state', await evaluate(cdp, `document.getElementById('ai-panel').classList.contains('hidden') && window.Astarix.state.store.get().settings.aiPanelOpen === false`));
+
+    // ── Advanced custom providers through real IPC ────────────
+    const providerCatalog = await evaluate(cdp, 'window.electronAPI.aiProviderList()');
+    check('AI catalog exposes protocols, presets and key-free definitions',
+      providerCatalog && providerCatalog.protocols.length === 2 && providerCatalog.presets.length >= 2
+      && Array.isArray(providerCatalog.definitions) && providerCatalog.definitions.length >= 1
+      && !JSON.stringify(providerCatalog).includes('sk-'));
+
+    const addedProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Mock Second',description:'E2E provider',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/ai')},model:'mock-model',modelName:'Mock Model',models:[{id:'mock-model',name:'Mock Model'}],customHeaders:[{name:'X-Test',value:'e2e'}],capabilities:{streaming:true,temperature:true,maxTokens:true,translation:true,models:true},enabled:true})`);
+    check('AI custom provider is added with a safe custom header',
+      addedProvider && addedProvider.ok === true && addedProvider.value.customHeaders[0].name === 'X-Test');
+
+    const forbidden = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Bad headers',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:'https://safe.example.test/v1',model:'m',customHeaders:[{name:'Authorization',value:'Bearer leaked'}]})`);
+    check('AI rejects forbidden custom headers through IPC', forbidden && forbidden.ok === false);
+
+    const unsupported = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Unsupported',protocol:'custom-adapter',adapterId:'not-registered',endpoint:'https://safe.example.test/v1',model:'m'})`);
+    check('AI unsupported protocol is reported transparently', unsupported && unsupported.ok === false && /Unsupported protocol/.test(unsupported.error));
+
+    const secondId = addedProvider.value.id;
+    const originalDefinition = JSON.stringify(providerCatalog.definitions.find(item => item.id === 'primary'));
+    const activated = await evaluate(cdp, `window.electronAPI.aiProviderActivate(${JSON.stringify(secondId)})`);
+    const afterCatalog = await evaluate(cdp, 'window.electronAPI.aiProviderList()');
+    check('AI provider activation preserves other provider settings', activated && activated.ok === true
+      && JSON.stringify(afterCatalog.definitions.find(item => item.id === 'primary')) === originalDefinition);
+
+    const refreshed = await evaluate(cdp, `window.electronAPI.aiModelsRefresh(${JSON.stringify(secondId)})`);
+    check('AI model list is fetched from a mocked API', refreshed && refreshed.ok === true
+      && refreshed.models.some(item => item.id === 'mock-model'));
+
+    const manual = await evaluate(cdp, `window.electronAPI.aiModelAdd(${JSON.stringify(secondId)},{id:'manual-model',name:'Manual Model'})`);
+    const selected = await evaluate(cdp, `window.electronAPI.aiModelSelect(${JSON.stringify(secondId)},'manual-model')`);
+    check('AI model can be added by hand and selected', manual && manual.ok === true
+      && selected && selected.ok === true && selected.state.model === 'manual-model');
+
+    const testOk = await evaluate(cdp, `window.electronAPI.aiProviderTest(${JSON.stringify(secondId)})`);
+    check('AI connection test reports a successful result code', testOk && testOk.ok === true
+      && testOk.code === 'success' && typeof testOk.latencyMs === 'number');
+
+    const authProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Auth failure',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/fail-auth')},model:'m',enabled:true})`);
+    const authTest = await evaluate(cdp, `window.electronAPI.aiProviderTest(${JSON.stringify(authProvider.value.id)})`);
+    check('AI connection test reports authentication failure without leaking secrets', authTest && authTest.code === 'auth-failed'
+      && !JSON.stringify(authTest).includes('sk-should-never-leak'));
+
+    const rateProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Rate limit',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/fail-rate')},model:'m',enabled:true})`);
+    const rateTest = await evaluate(cdp, `window.electronAPI.aiProviderTest(${JSON.stringify(rateProvider.value.id)})`);
+    check('AI connection test reports rate limiting', rateTest && rateTest.code === 'rate-limited');
+
+    const subsectionCount = await evaluate(cdp, `(async()=>{window.Astarix.panels.openPanel('settings');document.querySelector('#settings-nav button[data-target="settings-ai"]').click();await new Promise(r=>setTimeout(r,300));return document.querySelectorAll('#settings-ai .ai-subnav button').length})()`);
+    check('AI settings expose five subsections', subsectionCount === 5);
+
+    const formOpens = await evaluate(cdp, `(async()=>{document.getElementById('ai-add-provider').click();await new Promise(r=>setTimeout(r,100));return !document.getElementById('ai-provider-form').classList.contains('hidden') && !!document.getElementById('ai-pd-protocol')})()`);
+    check('AI custom provider form opens in settings', formOpens === true);
+
+    const disabledAction = await evaluate(cdp, `(async()=>{const id=${JSON.stringify(secondId)};await window.electronAPI.aiProviderUpdate(id,{capabilities:{streaming:true,temperature:true,maxTokens:true,translation:false,models:true}});window.Astarix.aiPanel.open('ask');await new Promise(r=>setTimeout(r,200));const result=document.querySelector('#ai-panel .ai-actions button[data-ai-action="translate"]').disabled;window.Astarix.aiPanel.close();await window.electronAPI.aiProviderUpdate(id,{capabilities:{streaming:true,temperature:true,maxTokens:true,translation:true,models:true}});return result})()`);
+    check('AI disables an action the selected provider cannot perform', disabledAction === true);
+
+    await evaluate(cdp, `(async()=>{await window.electronAPI.aiProviderRemove(${JSON.stringify(authProvider.value.id)});await window.electronAPI.aiProviderRemove(${JSON.stringify(rateProvider.value.id)});await window.electronAPI.aiProviderRemove(${JSON.stringify(secondId)});await window.electronAPI.aiProviderActivate('primary');await window.electronAPI.aiConfigure({enabled:false,providerId:'openai-compatible',displayName:'OpenAI-compatible',endpoint:'https://api.openai.com/v1',model:'gpt-4o-mini',temperature:0.3,maxTokens:1200,timeoutMs:30000,allowLocal:false});window.Astarix.aiPanel.close();window.Astarix.panels.closePanel();return true})()`);
+    check('AI provider cleanup restores the original configuration', await evaluate(cdp, `window.electronAPI.aiProviderList().then(c=>c.definitions.length===1 && c.activeId==='primary')`));
+
     await evaluate(cdp, 'window.electronAPI.close()');
     await session.exited;
     session.cdp.close();

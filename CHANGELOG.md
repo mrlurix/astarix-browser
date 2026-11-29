@@ -9,12 +9,17 @@
 - Context-menu action for selected text, browser-menu actions and a keyboard shortcut for the assistant.
 - Dedicated AI settings section with masked key status, secure credential storage, session-only fallback with explicit consent, and provider reset.
 - New Tab work desk with frequent sites, recent pages and a direct assistant entry point.
+- Multiple custom AI providers with add, edit, duplicate, enable, disable, default, activate and delete controls.
+- Provider presets, custom headers, organization ID, API version and a transparent custom adapter protocol.
+- Manual model entry, API model discovery, model selection and a connection tester with distinct result codes.
 
 ### Changed
 
 - Replaced the previous interface with a distinct workbench identity: graphite and warm paper surfaces, a teal signal colour, monospaced metadata, docked library and settings panels, and a single restrained SVG icon system.
 - Settings are organised as a numbered section index with clearer spacing and accessible control names.
 - Reader Mode follows the new palette.
+- Restored the official Astarix purple and near-black brand identity across both themes while keeping the workbench structure, spacing, numbered settings and docked panels unchanged. The default accent is now purple; previously saved accent choices remain valid.
+- AI settings are organised into General, Providers, Models, Privacy and Advanced subsections, loaded only when opened.
 
 ### Security
 
@@ -22,12 +27,14 @@
 - Provider endpoints are restricted to HTTPS, with opt-in loopback-only HTTP; private addresses and redirect targets are rejected and resolved addresses are rechecked on each request.
 - Page content requires explicit consent, is size-limited and stripped of sensitive URL parameters, and is treated as untrusted data. AI output is plain text and is never executed.
 - All AI IPC uses sender validation, capped payloads and strict schemas.
+- Each provider has an isolated encrypted credential slot; custom headers cannot override authentication, host, framing or content type, and no provider body text is forwarded in test results.
+- Switching providers mid-conversation leaves other providers' settings and keys untouched.
 
 ### Testing
 
 - Added 16 unit tests for provider registration, validation, credentials, consent, timeouts, cancellation and streaming.
 - Expanded Electron integration coverage with a mocked local provider, including masked keys, unsafe endpoint rejection, consent acceptance and cancellation, and streamed plain-text responses.
-- Added visual QA screenshots at three viewport sizes in both themes. See `docs/ai-providers.md` for setup and privacy details.
+- Added visual QA screenshots at three viewport sizes in both themes, including provider list, add and edit forms, model management and connection results. See `docs/ai-providers.md` for setup and privacy details.
 
 ## v1.4.0 — 2026-11-28
 

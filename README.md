@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-8b3eff?style=flat-square)](https://github.com/mrlurix/astarix-browser/releases/latest)
 [![Website](https://img.shields.io/badge/website-astarix.mrlurix.github.io-8b3eff?style=flat-square)](https://mrlurix.github.io/astarix-browser/)
 
-A fast, private, and fully customizable desktop web browser for Windows, built on Electron 43 and Chromium 143. It pairs a restrained native workbench interface with an optional AI assistant that uses a provider you configure yourself. Dark and light themes, seven accent colors, three search engines, a useful start page, and zero telemetry.
+A fast, private, and fully customizable desktop web browser for Windows, built on Electron 43 and Chromium 143. It pairs a restrained native workbench interface in the Astarix purple and near-black brand with an optional AI assistant that uses any provider you configure yourself. Dark and light themes, seven accent colors with purple as the default, three search engines, a useful start page, and zero telemetry.
 
 🌐 **Website:** https://mrlurix.github.io/astarix-browser/
 ⬇️ **Download:** [Astarix-Browser-Portable.exe](https://github.com/mrlurix/astarix-browser/releases/latest/download/Astarix-Browser-Portable.exe) (portable, no install needed)
@@ -43,11 +43,14 @@ A fast, private, and fully customizable desktop web browser for Windows, built o
 - One toolbar entry point, a docked side panel and three browser-menu actions
 - Ask questions, summarize or explain the current page, translate, rewrite text and improve search queries
 - Explicit context-menu action for selected text; nothing is sent automatically
-- OpenAI-compatible providers, custom endpoints and models, streaming replies, connection tests and configurable timeouts
+- Multiple custom providers saved at once, with add, edit, duplicate, enable, default, activation and deletion controls
+- OpenAI-compatible API and custom adapter protocols, presets, custom headers, organization ID and API version
+- Manual model entry or API model discovery, a selected model shown in the panel, and streaming or single-response modes
+- Detailed connection results such as success, authentication failure, invalid endpoint, missing model, timeout, rate limit and unsupported protocol
 - Full privacy details and setup instructions in [docs/ai-providers.md](docs/ai-providers.md)
 
 **Personalization**
-- Dark, light and follow-system themes, seven accent colors applied across the whole UI
+- Dark, light and follow-system themes, seven accent colors applied across the whole UI, with the purple and near-black Astarix brand as the default
 - Optional website darkening with per-site exceptions
 - Startup choice: previous session, blank new tab or your own homepage URL
 - Default zoom level, custom downloads folder, everything persisted locally
@@ -74,7 +77,7 @@ Astarix is hardened on two fronts:
 - Reader Mode builds a clean DOM from text and validated links/images; website scripts and active elements are not copied
 - All user input (URLs, titles, suggestions, settings) is validated, length-capped, and rendered as text; stored data is schema-validated on load
 - Update checks use the official GitHub API; release links open only through validated main-process `shell.openExternal`
-- AI credentials stay in main-process OS-backed storage; the renderer only sees a masked status flag, never a key
+- AI credentials stay in separate main-process OS-backed slots for each provider; the renderer only sees a masked status flag, never a key
 - AI endpoints accept only http(s), remote endpoints require HTTPS, local endpoints are loopback-only and opt-in, and each connection is pinned to an address validated at request time to stop DNS rebinding
 - Page text, selected text and pasted text are sent only after an explicit action; a disclosure names the provider and endpoint first
 - Page text is capped, stripped of sensitive URL parameters and wrapped as untrusted data; AI output is rendered as text and never executed
@@ -130,7 +133,8 @@ astarix-browser/
 │   │   ├── reader.js       # Sanitized article extraction/view
 │   │   ├── bookmark-io.js  # Inert Chromium bookmark import
 │   │   ├── translation.js  # Disclosed translation providers
-│   │   └── ai-panel.js     # Lazy-loaded assistant panel and settings
+│   │   ├── ai-panel.js     # Lazy-loaded assistant panel
+│   │   └── ai-settings.js  # Lazy-loaded provider, model and privacy settings
 │   ├── app.js              # Wiring only — events, subscriptions, boot
 │   ├── index.html
 │   └── styles.css
@@ -140,8 +144,9 @@ astarix-browser/
 │   ├── bookmarks.js        # Shared Chromium bookmark format
 │   ├── updater.js          # Official GitHub release metadata client
 │   ├── validation.js       # Main-process IPC schemas
-│   └── ai/                 # Provider registry, validation, secure storage,
-│                           # streaming manager and OpenAI-compatible adapter
+│   └── ai/                 # Provider registry and presets, config manager,
+│                           # credential slots, model registry, connection tester,
+│                           # pinned connection, streaming handler and adapters
 ├── scripts/
 │   ├── obfuscate.js        # Staging + JS obfuscation for production builds
 │   └── after-pack.js       # Electron Fuse configuration

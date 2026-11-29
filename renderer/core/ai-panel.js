@@ -122,9 +122,17 @@ window.Astarix = window.Astarix || {};
     if (!providerState) return;
     const ready = providerState.enabled && (providerState.hasKey || providerState.allowLocal);
     chip.textContent = providerState.enabled
-      ? providerState.displayName + ' / ' + providerState.model
+      ? providerState.displayName + ' / ' + (providerState.modelName || providerState.model)
       : 'Assistant disabled';
     dot.className = 'status-dot ' + (current ? 'busy' : ready ? 'ready' : 'error');
+    // An action the selected provider cannot perform is disabled and says so,
+    // instead of silently pretending the provider supports it.
+    document.querySelectorAll('#ai-panel .ai-actions button').forEach(button => {
+      const capability = button.dataset.aiAction === 'translate' ? 'translation' : null;
+      const supported = !capability || !providerState.capabilities || providerState.capabilities[capability] !== false;
+      button.disabled = !supported;
+      button.title = supported ? '' : 'The selected provider does not support this action';
+    });
   }
 
   async function refreshState() {
