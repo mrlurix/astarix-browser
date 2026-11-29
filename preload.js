@@ -7,6 +7,42 @@ function subscribe(channel, cb) {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 
+function capAiConfig(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return config;
+  return {
+    enabled: config.enabled === true,
+    providerId: String(config.providerId || '').slice(0, 40),
+    displayName: String(config.displayName || '').slice(0, 80),
+    endpoint: String(config.endpoint || '').slice(0, 2000),
+    model: String(config.model || '').slice(0, 120),
+    temperature: typeof config.temperature === 'number' ? config.temperature : 0.3,
+    maxTokens: Number.isInteger(config.maxTokens) ? config.maxTokens : 1200,
+    timeoutMs: Number.isInteger(config.timeoutMs) ? config.timeoutMs : 30000,
+    allowLocal: config.allowLocal === true,
+  };
+}
+
+function capAiChat(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  const messages = Array.isArray(payload.messages) ? payload.messages.slice(0, 40).map(message => ({
+    role: String((message && message.role) || '').slice(0, 20),
+    content: String((message && message.content) || '').slice(0, 12000),
+  })) : [];
+  const pageContext = payload.pageContext && typeof payload.pageContext === 'object' && !Array.isArray(payload.pageContext)
+    ? {
+      consent: payload.pageContext.consent === true,
+      text: String(payload.pageContext.text || '').slice(0, 24000),
+      url: String(payload.pageContext.url || '').slice(0, 2000),
+    }
+    : undefined;
+  return {
+    requestId: String(payload.requestId || '').slice(0, 40),
+    mode: String(payload.mode || '').slice(0, 40),
+    messages,
+    pageContext,
+  };
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   minimize: () => ipcRenderer.send('minimize'),
   maximize: () => ipcRenderer.send('maximize'),
@@ -55,4 +91,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
   storeInstallFile: () => ipcRenderer.invoke('store-install-file'),
   storeRemove: (id) => ipcRenderer.invoke('store-remove', String(id || '').slice(0, 40)),
   storeList: () => ipcRenderer.invoke('store-list'),
+
+  // AI: the renderer never holds a key and never makes a provider request.
+  // Values are capped here and validated again in the main process.
+  aiState: () => ipcRenderer.invoke('ai-state'),
+  aiProviders: () => ipcRenderer.invoke('ai-providers'),
+  aiConfigure: (config) => ipcRenderer.invoke('ai-configure', capAiConfig(config)),
+  aiSetKey: (key, decision) => ipcRenderer.invoke('ai-set-key', {
+    key: String(key || '').slice(0, 512),
+    decision: String(decision || '').slice(0, 20),
+  }),
+  aiClearKey: () => ipcRenderer.invoke('ai-clear-key'),
+  aiTest: () => ipcRenderer.invoke('ai-test'),
+  aiChat: (payload) => ipcRenderer.invoke('ai-chat', capAiChat(payload)),
+  aiCancel: (requestId) => ipcRenderer.send('ai-cancel', String(requestId || '').slice(0, 40)),
+  aiClearHistory: () => ipcRenderer.invoke('ai-clear-history'),
+  copyAiText: (text) => ipcRenderer.invoke('copy-ai-text', String(text || '').slice(0, 60000)),
+  aiExtractPage: () => ipcRenderer.invoke('ai-extract-page'),
+  onAiChunk: (cb) => subscribe('ai-chunk', cb),
+  onAiDone: (cb) => subscribe('ai-done', cb),
+  onAiError: (cb) => subscribe('ai-error', cb),
+  onAiSelection: (cb) => subscribe('ai-selection', cb),
 });

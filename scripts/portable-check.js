@@ -8,10 +8,10 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
 
-const exe = path.join(__dirname, '..', 'dist', 'Astarix-Browser-Portable.exe');
+const exe = process.env.ASTARIX_PORTABLE_EXE || path.join(__dirname, '..', 'dist', 'Astarix-Browser-Portable.exe');
 const appdata = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
 const userData = path.join(appdata, 'astarix-browser');
-const backup = path.join(appdata, 'astarix-browser-task005-backup');
+const backup = path.join(appdata, 'astarix-browser-task007-backup');
 const sessionFile = () => path.join(userData, 'session.json');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let seen = false;

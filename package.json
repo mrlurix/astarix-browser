@@ -27,6 +27,7 @@
       "main.js",
       "preload.js",
       "lib/*.js",
+      "lib/ai/*.js",
       "renderer/**/*"
     ],
     "directories": {

@@ -9,6 +9,8 @@ const adblock = require('./lib/adblock');
 const updater = require('./lib/updater');
 const bookmarkFormat = require('./lib/bookmarks');
 const validation = require('./lib/validation');
+const { AIStorage } = require('./lib/ai/ai-storage');
+const { AIManager } = require('./lib/ai/ai-manager');
 
 let mainWindow;
 // A single pending save path was a race: any other download that started in
@@ -26,6 +28,11 @@ const completedDownloads = new Map();
 const httpOverrides = new Map();
 const upgradeFailures = new Map();
 const { canonicalHttpUrl, httpsUrlOf } = validation;
+
+// AI credentials and configuration live in main-process-owned files. The
+// renderer only ever sees a public status object with a masked key flag.
+const aiStorage = new AIStorage({ userDataDir: path.join(app.getPath('userData'), 'ai') });
+const aiManager = new AIManager({ storage: aiStorage });
 
 let adblockEnabled = true;
 let trustedSites = [];
@@ -368,6 +375,12 @@ function attachContextMenu(contents) {
         template.push({ type: 'separator' });
       } else if (hasSelection) {
         template.push({ label: 'Copy', click: () => contents.copy() });
+        template.push({
+          label: 'Explain selection with Astarix',
+          click: () => mainWindow?.webContents.send('ai-selection', {
+            text: String(params.selectionText).trim().slice(0, 24000),
+          }),
+        });
         template.push({ type: 'separator' });
       }
 
@@ -555,6 +568,114 @@ ipcMain.on('set-active-webview', (event, id) => {
   if (!guest) return;
   activeWebContentsId = id;
   applyGuestThrottling();
+});
+
+// ── AI service ────────────────────────────────────────────────
+// Every handler is sender-validated. No key, endpoint credential, filesystem
+// path or provider response body is ever returned to an untrusted frame.
+function aiDenied() { return { ok: false, error: 'Not allowed' }; }
+
+function capAiPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  const capped = Object.assign({}, payload);
+  capped.requestId = String(capped.requestId || '').slice(0, 40);
+  capped.mode = String(capped.mode || '').slice(0, 40);
+  if (Array.isArray(capped.messages)) {
+    capped.messages = capped.messages.slice(0, 40).map(message => ({
+      role: message && message.role,
+      content: String((message && message.content) || '').slice(0, 12000),
+    }));
+  }
+  if (capped.pageContext && typeof capped.pageContext === 'object' && !Array.isArray(capped.pageContext)) {
+    capped.pageContext = {
+      consent: capped.pageContext.consent === true,
+      text: String(capped.pageContext.text || '').slice(0, 24000),
+      url: String(capped.pageContext.url || '').slice(0, 2000),
+    };
+  }
+  return capped;
+}
+
+ipcMain.handle('ai-state', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.getPublicState();
+});
+
+ipcMain.handle('ai-providers', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.listProviders();
+});
+
+ipcMain.handle('ai-configure', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid configuration' };
+  return aiManager.configure(payload);
+});
+
+ipcMain.handle('ai-set-key', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  const key = String(payload.key || '').slice(0, 512);
+  const decision = String(payload.decision || '').slice(0, 20);
+  return aiManager.setKey(key, decision);
+});
+
+ipcMain.handle('ai-clear-key', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.clearKey();
+});
+
+ipcMain.handle('ai-test', async (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.testConnection();
+});
+
+ipcMain.handle('ai-chat', async (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.chat(capAiPayload(payload), {
+    onChunk: (chunk) => sendHost('ai-chunk', chunk),
+    onDone: (done) => sendHost('ai-done', done),
+    onError: (error) => sendHost('ai-error', error),
+  });
+});
+
+ipcMain.on('ai-cancel', (event, requestId) => {
+  if (!isTrustedSender(event)) return;
+  aiManager.cancel(String(requestId || '').slice(0, 40));
+});
+
+ipcMain.handle('ai-clear-history', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  aiManager.cancelAll();
+  return { ok: true };
+});
+
+ipcMain.handle('copy-ai-text', (event, text) => {
+  if (!isTrustedSender(event)) return { ok: false };
+  const value = String(text || '').slice(0, 60000);
+  if (!value) return { ok: false };
+  try { clipboard.writeText(value); return { ok: true }; } catch (_) { return { ok: false }; }
+});
+
+// Page text is extracted by a fixed main-process script. The renderer cannot
+// supply page content until the user explicitly confirms the disclosure.
+const AI_PAGE_SCRIPT = `(function(){try{var n=document.body.cloneNode(true);var bad=n.querySelectorAll('script,style,noscript,svg,iframe,form,input,textarea,select,button,nav,footer,aside');for(var i=0;i<bad.length;i++){var p=bad[i].parentNode;if(p)p.removeChild(bad[i]);}var t=(n.innerText||n.textContent||'').replace(/\\s+\\n/g,'\\n').replace(/\\n{3,}/g,'\\n\\n');return t.slice(0,24000);}catch(e){return '';}})()`;
+
+ipcMain.handle('ai-extract-page', async (event) => {
+  if (!isTrustedSender(event)) return { text: '', url: '' };
+  const guest = findGuestById(activeWebContentsId);
+  if (!guest || guest.isDestroyed()) return { text: '', url: '' };
+  const url = guest.getURL();
+  if (!/^https?:\/\//i.test(url)) return { text: '', url: '' };
+  try {
+    const text = await Promise.race([
+      guest.executeJavaScript(AI_PAGE_SCRIPT),
+      new Promise(resolve => setTimeout(() => resolve(''), 4000)),
+    ]);
+    return { text: String(text || '').slice(0, 24000), url: validation.publicHttpUrl(url) };
+  } catch (_) {
+    return { text: '', url: '' };
+  }
 });
 
 ipcMain.handle('get-session', (event) => {
@@ -1250,7 +1371,7 @@ app.whenReady().then(() => {
     .finally(() => createWindow());
 });
 
-app.on('before-quit', () => flushSession());
+app.on('before-quit', () => { aiManager.cancelAll(); flushSession(); });
 app.on('render-process-gone', () => flushSession());
 app.on('window-all-closed', () => {
   flushSession();
