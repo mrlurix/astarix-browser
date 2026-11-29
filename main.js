@@ -650,6 +650,140 @@ ipcMain.handle('ai-clear-history', (event) => {
   return { ok: true };
 });
 
+function capProviderDefinition(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const text = (value, max) => String(value == null ? '' : value).slice(0, max);
+  const list = (value) => Array.isArray(value) ? value.slice(0, 100) : [];
+  return {
+    id: text(raw.id, 40),
+    name: text(raw.name, 80),
+    description: text(raw.description, 240),
+    protocol: text(raw.protocol, 40),
+    adapterId: text(raw.adapterId, 40),
+    endpoint: text(raw.endpoint, 2000),
+    allowLocal: raw.allowLocal === true,
+    model: text(raw.model, 120),
+    modelName: text(raw.modelName, 120),
+    models: list(raw.models).map(model => ({
+      id: text(model && model.id, 120), name: text(model && model.name, 120),
+    })),
+    customHeaders: list(raw.customHeaders).slice(0, 16).map(header => ({
+      name: text(header && header.name, 64), value: text(header && header.value, 256),
+    })),
+    organizationId: text(raw.organizationId, 120),
+    apiVersion: text(raw.apiVersion, 60),
+    streaming: raw.streaming !== false,
+    capabilities: raw.capabilities && typeof raw.capabilities === 'object' && !Array.isArray(raw.capabilities)
+      ? Object.assign({}, raw.capabilities) : undefined,
+    enabled: raw.enabled === true,
+    temperature: typeof raw.temperature === 'number' ? raw.temperature : 0.3,
+    maxTokens: Number.isInteger(raw.maxTokens) ? raw.maxTokens : 1200,
+    timeoutMs: Number.isInteger(raw.timeoutMs) ? raw.timeoutMs : 30000,
+    presetId: text(raw.presetId, 40),
+  };
+}
+
+function capProviderId(value) { return String(value || '').slice(0, 40); }
+
+ipcMain.handle('ai-provider-list', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.listProviders();
+});
+
+ipcMain.handle('ai-provider-add', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.addProvider(capProviderDefinition(payload));
+});
+
+ipcMain.handle('ai-provider-update', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  return aiManager.updateProvider(capProviderId(payload.id), capProviderDefinition(payload.patch));
+});
+
+ipcMain.handle('ai-provider-remove', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.removeProvider(capProviderId(id));
+});
+
+ipcMain.handle('ai-provider-activate', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.activateProvider(capProviderId(id));
+});
+
+ipcMain.handle('ai-provider-default', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.setDefaultProvider(capProviderId(id));
+});
+
+ipcMain.handle('ai-provider-duplicate', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.duplicateProvider(capProviderId(id));
+});
+
+ipcMain.handle('ai-provider-key', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  return aiManager.setProviderKey(
+    capProviderId(payload.id),
+    String(payload.key || '').slice(0, 512),
+    String(payload.decision || '').slice(0, 20),
+  );
+});
+
+ipcMain.handle('ai-provider-clear-key', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.clearProviderKey(capProviderId(id));
+});
+
+ipcMain.handle('ai-provider-test', async (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.testProvider(capProviderId(id));
+});
+
+ipcMain.handle('ai-provider-copy', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.copyProviderConfig(capProviderId(id));
+});
+
+ipcMain.handle('ai-models-list', (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  const definition = aiManager.providers.get(capProviderId(id));
+  return { ok: true, models: definition ? aiManager.models.list(definition) : [] };
+});
+
+ipcMain.handle('ai-models-refresh', async (event, id) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.refreshModels(capProviderId(id));
+});
+
+ipcMain.handle('ai-model-add', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  const model = payload.model && typeof payload.model === 'object' ? payload.model : {};
+  return aiManager.addModel(capProviderId(payload.id), {
+    id: String(model.id || '').slice(0, 120),
+    name: String(model.name || '').slice(0, 120),
+  });
+});
+
+ipcMain.handle('ai-model-remove', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  return aiManager.removeModel(capProviderId(payload.id), String(payload.modelId || '').slice(0, 120));
+});
+
+ipcMain.handle('ai-model-select', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  return aiManager.selectModel(capProviderId(payload.id), String(payload.modelId || '').slice(0, 120));
+});
+
+ipcMain.handle('ai-result-codes', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.connectionResultCodes();
+});
+
 ipcMain.handle('copy-ai-text', (event, text) => {
   if (!isTrustedSender(event)) return { ok: false };
   const value = String(text || '').slice(0, 60000);

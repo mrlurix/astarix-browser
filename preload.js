@@ -22,6 +22,35 @@ function capAiConfig(config) {
   };
 }
 
+function capProviderDefinition(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const text = (value, max) => String(value == null ? '' : value).slice(0, max);
+  const list = (value, cap) => Array.isArray(value) ? value.slice(0, cap) : [];
+  return {
+    id: text(raw.id, 40),
+    name: text(raw.name, 80),
+    description: text(raw.description, 240),
+    protocol: text(raw.protocol, 40),
+    adapterId: text(raw.adapterId, 40),
+    endpoint: text(raw.endpoint, 2000),
+    allowLocal: raw.allowLocal === true,
+    model: text(raw.model, 120),
+    modelName: text(raw.modelName, 120),
+    models: list(raw.models, 100).map(model => ({ id: text(model && model.id, 120), name: text(model && model.name, 120) })),
+    customHeaders: list(raw.customHeaders, 16).map(header => ({ name: text(header && header.name, 64), value: text(header && header.value, 256) })),
+    organizationId: text(raw.organizationId, 120),
+    apiVersion: text(raw.apiVersion, 60),
+    streaming: raw.streaming !== false,
+    capabilities: raw.capabilities && typeof raw.capabilities === 'object' && !Array.isArray(raw.capabilities)
+      ? Object.assign({}, raw.capabilities) : undefined,
+    enabled: raw.enabled === true,
+    temperature: typeof raw.temperature === 'number' ? raw.temperature : 0.3,
+    maxTokens: Number.isInteger(raw.maxTokens) ? raw.maxTokens : 1200,
+    timeoutMs: Number.isInteger(raw.timeoutMs) ? raw.timeoutMs : 30000,
+    presetId: text(raw.presetId, 40),
+  };
+}
+
 function capAiChat(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
   const messages = Array.isArray(payload.messages) ? payload.messages.slice(0, 40).map(message => ({
@@ -112,4 +141,37 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onAiDone: (cb) => subscribe('ai-done', cb),
   onAiError: (cb) => subscribe('ai-error', cb),
   onAiSelection: (cb) => subscribe('ai-selection', cb),
+
+  // Multi-provider management. The main process validates every field again;
+  // no credential is ever returned from these calls.
+  aiProviderList: () => ipcRenderer.invoke('ai-provider-list'),
+  aiProviderAdd: (definition) => ipcRenderer.invoke('ai-provider-add', capProviderDefinition(definition)),
+  aiProviderUpdate: (id, patch) => ipcRenderer.invoke('ai-provider-update', {
+    id: String(id || '').slice(0, 40), patch: capProviderDefinition(patch),
+  }),
+  aiProviderRemove: (id) => ipcRenderer.invoke('ai-provider-remove', String(id || '').slice(0, 40)),
+  aiProviderActivate: (id) => ipcRenderer.invoke('ai-provider-activate', String(id || '').slice(0, 40)),
+  aiProviderDefault: (id) => ipcRenderer.invoke('ai-provider-default', String(id || '').slice(0, 40)),
+  aiProviderDuplicate: (id) => ipcRenderer.invoke('ai-provider-duplicate', String(id || '').slice(0, 40)),
+  aiProviderKey: (id, key, decision) => ipcRenderer.invoke('ai-provider-key', {
+    id: String(id || '').slice(0, 40),
+    key: String(key || '').slice(0, 512),
+    decision: String(decision || '').slice(0, 20),
+  }),
+  aiProviderClearKey: (id) => ipcRenderer.invoke('ai-provider-clear-key', String(id || '').slice(0, 40)),
+  aiProviderTest: (id) => ipcRenderer.invoke('ai-provider-test', String(id || '').slice(0, 40)),
+  aiProviderCopy: (id) => ipcRenderer.invoke('ai-provider-copy', String(id || '').slice(0, 40)),
+  aiModelsList: (id) => ipcRenderer.invoke('ai-models-list', String(id || '').slice(0, 40)),
+  aiModelsRefresh: (id) => ipcRenderer.invoke('ai-models-refresh', String(id || '').slice(0, 40)),
+  aiModelAdd: (id, model) => ipcRenderer.invoke('ai-model-add', {
+    id: String(id || '').slice(0, 40),
+    model: { id: String((model && model.id) || '').slice(0, 120), name: String((model && model.name) || '').slice(0, 120) },
+  }),
+  aiModelRemove: (id, modelId) => ipcRenderer.invoke('ai-model-remove', {
+    id: String(id || '').slice(0, 40), modelId: String(modelId || '').slice(0, 120),
+  }),
+  aiModelSelect: (id, modelId) => ipcRenderer.invoke('ai-model-select', {
+    id: String(id || '').slice(0, 40), modelId: String(modelId || '').slice(0, 120),
+  }),
+  aiResultCodes: () => ipcRenderer.invoke('ai-result-codes'),
 });
