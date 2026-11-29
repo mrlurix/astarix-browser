@@ -35,7 +35,7 @@ function capProviderDefinition(raw) {
     endpoint: text(raw.endpoint, 2000),
     allowLocal: raw.allowLocal === true,
     model: text(raw.model, 120),
-    modelName: text(raw.modelName, 120),
+    modelName: raw.modelName == null ? undefined : text(raw.modelName, 120),
     models: list(raw.models, 100).map(model => ({ id: text(model && model.id, 120), name: text(model && model.name, 120) })),
     customHeaders: list(raw.customHeaders, 16).map(header => ({ name: text(header && header.name, 64), value: text(header && header.value, 256) })),
     organizationId: text(raw.organizationId, 120),
@@ -69,6 +69,7 @@ function capAiChat(payload) {
     mode: String(payload.mode || '').slice(0, 40),
     messages,
     pageContext,
+    consentToken: String(payload.consentToken || '').slice(0, 80),
   };
 }
 
@@ -134,6 +135,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   aiTest: () => ipcRenderer.invoke('ai-test'),
   aiChat: (payload) => ipcRenderer.invoke('ai-chat', capAiChat(payload)),
   aiCancel: (requestId) => ipcRenderer.send('ai-cancel', String(requestId || '').slice(0, 40)),
+  aiConsent: () => ipcRenderer.invoke('ai-consent'),
   aiClearHistory: () => ipcRenderer.invoke('ai-clear-history'),
   copyAiText: (text) => ipcRenderer.invoke('copy-ai-text', String(text || '').slice(0, 60000)),
   aiExtractPage: () => ipcRenderer.invoke('ai-extract-page'),

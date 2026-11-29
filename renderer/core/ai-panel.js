@@ -208,6 +208,10 @@ window.Astarix = window.Astarix || {};
             updateProviderStrip();
             return;
           }
+          if (api.aiConsent) {
+            const grant = await api.aiConsent();
+            if (grant && grant.token) request.consentToken = grant.token;
+          }
           request.pageContext = { consent: true, text: page.text, url: page.url || '' };
         } else {
           A.ui.toast('No page text was available; the question was sent without page context');

@@ -580,6 +580,7 @@ function capAiPayload(payload) {
   const capped = Object.assign({}, payload);
   capped.requestId = String(capped.requestId || '').slice(0, 40);
   capped.mode = String(capped.mode || '').slice(0, 40);
+  capped.consentToken = String(capped.consentToken || '').slice(0, 80);
   if (Array.isArray(capped.messages)) {
     capped.messages = capped.messages.slice(0, 40).map(message => ({
       role: message && message.role,
@@ -644,6 +645,11 @@ ipcMain.on('ai-cancel', (event, requestId) => {
   aiManager.cancel(String(requestId || '').slice(0, 40));
 });
 
+ipcMain.handle('ai-consent', (event) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  return aiManager.issueConsent();
+});
+
 ipcMain.handle('ai-clear-history', (event) => {
   if (!isTrustedSender(event)) return aiDenied();
   aiManager.cancelAll();
@@ -663,7 +669,7 @@ function capProviderDefinition(raw) {
     endpoint: text(raw.endpoint, 2000),
     allowLocal: raw.allowLocal === true,
     model: text(raw.model, 120),
-    modelName: text(raw.modelName, 120),
+    modelName: raw.modelName == null ? undefined : text(raw.modelName, 120),
     models: list(raw.models).map(model => ({
       id: text(model && model.id, 120), name: text(model && model.name, 120),
     })),

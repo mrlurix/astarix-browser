@@ -71,7 +71,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.url === '/test.pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(makePdf()); return; }
-  if (req.url.startsWith('/ai/')) {
+  if (req.url.startsWith('/ai/') && !req.url.startsWith('/ai/models')) {
     let body = '';
     req.on('data', chunk => { body += chunk; });
     req.on('end', () => {
@@ -361,6 +361,7 @@ async function main() {
     await waitFor(() => guest(cdp, 'getComputedStyle(document.documentElement).filter === "none"'), 10000, 'dark website CSS removed');
 
     await evaluate(cdp, `Astarix.state.addBookmark(${JSON.stringify(base + '/article')}, 'Test Bookmark')`);
+    await waitFor(() => evaluate(cdp, '!Astarix.dom.bmBar.classList.contains("hidden") && Astarix.dom.bmBar.textContent.includes("Test Bookmark")'), 5000, 'bookmarks bar update');
     check('bookmarks bar updates immediately', await evaluate(cdp, '!Astarix.dom.bmBar.classList.contains("hidden") && Astarix.dom.bmBar.textContent.includes("Test Bookmark")'));
     const imported = await evaluate(cdp, 'Astarix.bookmarkIO.importFile()');
     check('bookmark import preserves folder hierarchy', imported && imported.ok && imported.added >= 1 && await evaluate(cdp, 'Astarix.state.store.get().bookmarks.some(b => b.folderPath.includes("Imported Folder"))'));

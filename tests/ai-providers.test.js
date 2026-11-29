@@ -81,6 +81,37 @@ test('a custom adapter is registered without changing the built-in catalog', () 
   assert.equal(JSON.stringify(registry.listPresets()).includes('apiKey'), false);
 });
 
+test('page consent requires a fresh main-process token', async (t) => {
+  const { manager } = makeManager(t);
+  await manager.configure({ enabled: true, endpoint: 'https://api.example.test/v1', model: 'm' });
+  let sent = false;
+  manager.provider.chat = async () => { sent = true; return { text: 'ok', truncated: false }; };
+  const payload = {
+    requestId: 'req-consent', mode: 'ask', messages: [{ role: 'user', content: 'hi' }],
+    pageContext: { consent: true, text: 'page text' },
+  };
+  const denied = await manager.chat(payload, {});
+  assert.equal(denied.ok, false);
+  assert.equal(sent, false);
+  const token = manager.issueConsent().token;
+  const allowed = await manager.chat(Object.assign({}, payload, { consentToken: token }), {});
+  assert.equal(allowed.ok, true);
+  assert.equal(sent, true);
+  const replay = await manager.chat(Object.assign({}, payload, { consentToken: token }), {});
+  assert.equal(replay.ok, false);
+});
+
+test('IPv6 transition forms cannot bypass the private-address filter', () => {
+  for (const address of ['::ffff:a9fe:a9fe', '::ffff:7f00:1', '::ffff:a00:1', '2002:a9fe:a9fe::', '64:ff9b::a9fe:a9fe']) {
+    assert.equal(validation.isBlockedIp(address), true, address);
+    assert.equal(validation.assertResolvedAddress([{ address, family: 6 }], false).ok, false, address);
+  }
+  assert.equal(validation.validateEndpoint('https://[::ffff:a9fe:a9fe]/v1').ok, false);
+  assert.equal(validation.validateEndpoint('https://[::ffff:7f00:1]/v1', { allowLocal: true }).ok, true);
+  assert.equal(validation.isBlockedIp('2606:4700:4700::1111'), false);
+  assert.equal(validation.isLoopbackIp('::ffff:7f00:1'), true);
+});
+
 test('provider definitions are validated, including custom headers', () => {
   const clean = validation.validateProviderDefinition(definition({ id: 'primary', customHeaders: [{ name: 'X-Tenant', value: 'team-1' }] }));
   assert.equal(clean.ok, true);

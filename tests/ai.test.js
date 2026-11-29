@@ -273,6 +273,7 @@ test('page context requires consent and is wrapped as untrusted data', async (t)
   const allowed = await manager.chat({
     requestId: 'req-4', mode: 'ask-page', messages: [{ role: 'user', content: 'what is this?' }],
     pageContext: { consent: true, text: 'public page text', url: 'https://site.test/a?token=secret' },
+    consentToken: manager.issueConsent().token,
   }, {});
   assert.equal(allowed.ok, true);
   assert.equal(sentMessages.length, 3);
