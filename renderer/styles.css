@@ -1,5 +1,6 @@
-/* Astarix — workbench identity. Restrained surfaces, hard 1px structure,
-   monospaced metadata, one signal colour. No cards, gradients or glow. */
+/* Astarix — workbench identity with the official purple and near-black
+   brand. Restrained surfaces, hard 1px structure, monospaced metadata.
+   No cards, gradients or glow. */
 
 :root {
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -10,26 +11,29 @@
   --fs-md: 13px;
   --fs-lg: 15px;
 
-  --accent: #2f8f87;
-  --accent-hover: #267971;
-  --accent-soft: rgba(47, 143, 135, .14);
-  --accent-line: rgba(47, 143, 135, .48);
+  --brand: #8b5cf6;
+  --brand-deep: #6d28d9;
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-solid: #6d28d9;
+  --accent-soft: rgba(139, 92, 246, .14);
+  --accent-line: rgba(139, 92, 246, .46);
   --on-accent: #ffffff;
-  --danger: #c4564e;
-  --success: #4a9a72;
-  --warn: #c4703a;
+  --danger: #d0716a;
+  --success: #5bb98a;
+  --warn: #d09a4a;
 
-  --app-bg: #101315;
-  --chrome: #171b1e;
-  --surface: #1b2023;
-  --surface-2: #20262a;
-  --surface-3: #283034;
-  --border: #2c3439;
-  --border-strong: #3a444a;
-  --text: #e7ecea;
-  --text-2: #a7b2ae;
-  --text-3: #75817d;
-  --rule: #283034;
+  --app-bg: #101014;
+  --chrome: #141419;
+  --surface: #19191f;
+  --surface-2: #22222b;
+  --surface-3: #2b2b36;
+  --border: #343440;
+  --border-strong: #454552;
+  --text: #f4f2f8;
+  --text-2: #a6a1b2;
+  --text-3: #8a8595;
+  --rule: #26262f;
 
   --radius: 2px;
   --radius-lg: 4px;
@@ -40,18 +44,21 @@
 }
 
 body.light {
-  --app-bg: #f6f5f1;
-  --chrome: #fbfaf7;
+  --app-bg: #f5f4f7;
+  --chrome: #fbfaff;
   --surface: #ffffff;
-  --surface-2: #f1f0eb;
-  --surface-3: #e9e8e1;
-  --border: #d9d8d0;
-  --border-strong: #c4c3ba;
-  --text: #222725;
-  --text-2: #545c58;
-  --text-3: #7b837f;
-  --rule: #e2e1da;
-  --accent-soft: rgba(47, 143, 135, .12);
+  --surface-2: #f0eef5;
+  --surface-3: #e7e4ef;
+  --border: #d8d5e0;
+  --border-strong: #c2bdd0;
+  --text: #1d1b24;
+  --text-2: #555064;
+  --text-3: #716c7d;
+  --rule: #e4e1ea;
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-soft: rgba(109, 40, 217, .10);
+  --accent-line: rgba(109, 40, 217, .38);
 }
 
 * { box-sizing: border-box; }
@@ -141,8 +148,8 @@ button { cursor: pointer; }
   border: 1px solid var(--accent-line); border-radius: 2px; background: var(--accent-soft); color: var(--accent);
   font-size: var(--fs-sm); font-weight: 600;
 }
-.ai-entry:hover { background: var(--accent); color: var(--on-accent); }
-.ai-entry.active { background: var(--accent); color: var(--on-accent); }
+.ai-entry:hover { background: var(--accent-solid); color: var(--on-accent); }
+.ai-entry.active { background: var(--accent-solid); color: var(--on-accent); }
 
 #omnibox-container { position: relative; flex: 1; min-width: 120px; display: flex; align-items: center; height: 30px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; }
 #omnibox-container:focus-within { border-color: var(--accent); }
@@ -355,7 +362,7 @@ button { cursor: pointer; }
 .ai-context-toggle input { width: 14px; height: 14px; accent-color: var(--accent); }
 .ai-hint { flex: 1 1 100%; order: 3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 10px var(--font-mono); color: var(--text-3); }
 #ai-send { margin-left: auto; order: 2; }
-#ai-send { height: 28px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 2px; background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 600; }
+#ai-send { height: 28px; padding: 0 14px; border: 1px solid var(--accent-solid); border-radius: 2px; background: var(--accent-solid); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 600; }
 #ai-send:disabled { opacity: .5; cursor: default; }
 
 #ai-consent { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(0, 0, 0, .45); }
@@ -365,7 +372,7 @@ button { cursor: pointer; }
 #ai-consent strong { font-family: var(--font-mono); color: var(--text); }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .dlg-actions button { padding: 7px 14px; border: 1px solid var(--border-strong); border-radius: 2px; background: transparent; color: var(--text-2); font-size: var(--fs-xs); }
-.dlg-actions .primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.dlg-actions .primary { border-color: var(--accent-solid); background: var(--accent-solid); color: var(--on-accent); }
 
 /* ── Menus, context menu, toast ────────────────────────────── */
 #menu-overlay { position: fixed; inset: 0; z-index: 50; }

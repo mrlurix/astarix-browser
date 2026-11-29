@@ -22,7 +22,7 @@ function hasEngine(key) {
 
 // Muted, desktop-grade accents. Keys are unchanged so saved settings migrate.
 const ACCENTS = {
-  purple: { deep: '#4c46a8', brand: '#5a63c8', vibrant: '#6f78d8', soft: '#9aa2e8' },
+  purple: { deep: '#5b21b6', brand: '#8b5cf6', vibrant: '#a78bfa', soft: '#c4b5fd' },
   blue: { deep: '#2f548f', brand: '#4f78c7', vibrant: '#6a90d6', soft: '#9db7e6' },
   green: { deep: '#2c7a56', brand: '#3f9f6e', vibrant: '#59b687', soft: '#8fcda9' },
   red: { deep: '#993b37', brand: '#c9605b', vibrant: '#d77a76', soft: '#e6a5a2' },
@@ -50,7 +50,7 @@ const LIMITS = {
 
 const DEFAULT_SETTINGS = {
   theme: 'auto',
-  accent: 'teal',
+  accent: 'purple',
   startup: 'session',
   homepage: 'https://www.google.com',
   showShortcuts: true,
@@ -126,7 +126,7 @@ function sanitizeSettings(raw) {
   if (!hasEngine(s.engine)) s.engine = 'google';
   if (s.theme !== 'dark' && s.theme !== 'light' && s.theme !== 'auto') s.theme = 'auto';
   if (s.startup !== 'session' && s.startup !== 'homepage' && s.startup !== 'newtab') s.startup = 'session';
-  if (!ACCENT_KEYS.includes(s.accent)) s.accent = 'teal';
+  if (!ACCENT_KEYS.includes(s.accent)) s.accent = 'purple';
   if (!isValidHttpUrl(s.homepage)) s.homepage = DEFAULT_SETTINGS.homepage;
   if (typeof s.showShortcuts !== 'boolean') s.showShortcuts = true;
   if (typeof s.showBookmarksBar !== 'boolean') s.showBookmarksBar = true;

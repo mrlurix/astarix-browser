@@ -600,7 +600,7 @@ window.Astarix = window.Astarix || {};
 
   function watchSystemTheme() {
     if (!darkQuery) return;
-    const onChange = () => { if (store.get().settings.theme === 'auto') applyTheme(); };
+    const onChange = () => { if (store.get().settings.theme === 'auto') applySettings(); };
     if (typeof darkQuery.addEventListener === 'function') darkQuery.addEventListener('change', onChange);
     else if (typeof darkQuery.addListener === 'function') darkQuery.addListener(onChange);
   }
@@ -666,16 +666,22 @@ window.Astarix = window.Astarix || {};
     applyPerfMode(s.perfMode);
     const a = C.ACCENTS[s.accent] || C.ACCENTS.purple;
     const root = document.documentElement.style;
+    const light = resolvedTheme() === 'light';
     root.setProperty('--purple-deep', a.deep);
     root.setProperty('--purple-brand', a.brand);
     root.setProperty('--purple-vibrant', a.vibrant);
     root.setProperty('--purple-soft', a.soft);
     root.setProperty('--purple-subtle', hexToRgba(a.brand, 0.12));
-    // The design system reads these tokens; keep legacy aliases for older CSS.
-    root.setProperty('--accent', a.brand);
-    root.setProperty('--accent-hover', a.deep);
-    root.setProperty('--accent-soft', hexToRgba(a.brand, 0.14));
-    root.setProperty('--accent-line', hexToRgba(a.brand, 0.42));
+    // Accent text is theme-aware: a light brand tint on near-black surfaces,
+    // the deep brand on light surfaces. Filled controls always use the deep
+    // brand so white labels stay legible in both themes.
+    root.setProperty('--brand', a.brand);
+    root.setProperty('--brand-deep', a.deep);
+    root.setProperty('--accent', light ? a.deep : a.vibrant);
+    root.setProperty('--accent-hover', light ? a.deep : a.soft);
+    root.setProperty('--accent-solid', a.deep);
+    root.setProperty('--accent-soft', hexToRgba(a.brand, light ? 0.10 : 0.14));
+    root.setProperty('--accent-line', hexToRgba(a.brand, light ? 0.38 : 0.46));
     setEngine(s.engine);
     setZoom(s.zoom);
     A.dom.ntp.style.background = s.ntpBackground || '';
