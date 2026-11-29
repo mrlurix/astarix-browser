@@ -620,7 +620,7 @@ async function main() {
         && !Object.prototype.hasOwnProperty.call(item, 'apiKey'))
       && !JSON.stringify(providerCatalog).includes('sk-e2e-fake'));
 
-    const addedProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Mock Second',description:'E2E provider',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/ai')},model:'mock-model',modelName:'Mock Model',models:[{id:'mock-model',name:'Mock Model'}],customHeaders:[{name:'X-Test',value:'e2e'}],capabilities:{streaming:true,temperature:true,maxTokens:true,translation:true,models:true},enabled:true})`);
+    const addedProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Mock Second',description:'E2E provider',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/ai')},model:'mock-model',modelName:'Mock Model',models:[{id:'mock-model',name:'Mock Model'}],allowLocal:true,customHeaders:[{name:'X-Test',value:'e2e'}],capabilities:{streaming:true,temperature:true,maxTokens:true,translation:true,models:true},enabled:true})`);
     check('AI custom provider is added with a safe custom header',
       addedProvider && addedProvider.ok === true && addedProvider.value.customHeaders[0].name === 'X-Test');
 
@@ -650,12 +650,12 @@ async function main() {
     check('AI connection test reports a successful result code', testOk && testOk.ok === true
       && testOk.code === 'success' && typeof testOk.latencyMs === 'number');
 
-    const authProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Auth failure',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/fail-auth')},model:'m',enabled:true})`);
+    const authProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Auth failure',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/fail-auth')},model:'m',allowLocal:true,enabled:true})`);
     const authTest = await evaluate(cdp, `window.electronAPI.aiProviderTest(${JSON.stringify(authProvider.value.id)})`);
     check('AI connection test reports authentication failure without leaking secrets', authTest && authTest.code === 'auth-failed'
       && !JSON.stringify(authTest).includes('sk-should-never-leak'));
 
-    const rateProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Rate limit',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/fail-rate')},model:'m',enabled:true})`);
+    const rateProvider = await evaluate(cdp, `window.electronAPI.aiProviderAdd({name:'Rate limit',protocol:'openai-compatible',adapterId:'openai-compatible',endpoint:${JSON.stringify(base + '/fail-rate')},model:'m',allowLocal:true,enabled:true})`);
     const rateTest = await evaluate(cdp, `window.electronAPI.aiProviderTest(${JSON.stringify(rateProvider.value.id)})`);
     check('AI connection test reports rate limiting', rateTest && rateTest.code === 'rate-limited');
 

@@ -275,6 +275,17 @@ test('copying provider settings redacts header values and never includes a key',
   assert.equal(copied.text.includes('[REDACTED]'), true);
 });
 
+test('a provider without model discovery keeps manual entry available', async (t) => {
+  const { manager } = makeManager(t);
+  const extra = manager.addProvider(definition({
+    capabilities: { streaming: true, temperature: true, maxTokens: true, translation: true, models: false },
+  })).value;
+  const result = await manager.refreshModels(extra.id);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /does not support model discovery/);
+  assert.equal(manager.addModel(extra.id, { id: 'manual-only', name: 'Manual Only' }).ok, true);
+});
+
 test('provider documents reject duplicate and invalid identifiers', () => {
   const one = validation.validateProviderDefinition(definition({ id: 'primary' })).value;
   const duplicate = validation.validateProvidersDocument({

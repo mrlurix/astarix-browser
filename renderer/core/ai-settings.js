@@ -79,8 +79,9 @@ window.Astarix = window.Astarix || {};
       main.appendChild(name);
       let hostName = definition.endpoint;
       try { hostName = new URL(definition.endpoint).host; } catch (_) {}
+      const lastTest = definition.lastTest ? ' / last test: ' + definition.lastTest.code : '';
       main.appendChild(el('div', 'provider-meta', hostName + ' / ' + definition.model
-        + ' / key: ' + (definition.hasKey ? definition.keyMode : 'none')));
+        + ' / key: ' + (definition.hasKey ? definition.keyMode : 'none') + lastTest));
       row.appendChild(main);
 
       const actions = el('div', 'provider-actions');
