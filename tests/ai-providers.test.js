@@ -104,6 +104,10 @@ test('page consent requires a fresh main-process token', async (t) => {
     pageContext: { consent: true, text: 'different page' }, consentToken: other,
   }), {});
   assert.equal(swapped.ok, false);
+  assert.notEqual(
+    manager.consentDigest({ text: 'X\nhttp://a', url: 'http://b\nhttp://c' }),
+    manager.consentDigest({ text: 'X\nhttp://a\nhttp://b', url: 'http://c' }),
+  );
 });
 
 test('IPv6 transition forms cannot bypass the private-address filter', () => {
