@@ -286,6 +286,8 @@
   dom.navBtns.reload.addEventListener('click', reloadOrStop);
   dom.newtabBtn.addEventListener('click', () => state.createTab());
   dom.bookmarkBtn.addEventListener('click', () => state.toggleBookmark());
+  document.getElementById('ai-btn').addEventListener('click', () => openAssistant('ask'));
+  document.getElementById('ntp-ask').addEventListener('click', () => openAssistant('ask'));
 
   document.getElementById('min-btn').addEventListener('click', () => window.electronAPI.minimize());
   document.getElementById('max-btn').addEventListener('click', () => window.electronAPI.maximize());
@@ -384,6 +386,7 @@
       if (!target) return;
       document.querySelectorAll('#settings-nav button').forEach(b => b.classList.toggle('active', b === button));
       target.scrollIntoView({ block: 'start', behavior: 'auto' });
+      if (button.dataset.target === 'settings-ai') ensureAiPanel().then(panel => panel && panel.refreshSettings());
     });
   });
 
@@ -601,6 +604,24 @@
     } catch (_) { document.getElementById('metrics-value').textContent = 'Metrics unavailable'; }
   });
 
+  // The assistant module is fetched on first use. It stays out of the startup
+  // path and never initializes a provider until the user acts.
+  function ensureAiPanel() {
+    if (A.aiPanel) return Promise.resolve(A.aiPanel);
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = 'core/ai-panel.js';
+      script.onload = () => resolve(A.aiPanel || null);
+      script.onerror = () => resolve(null);
+      document.head.appendChild(script);
+    });
+  }
+  async function openAssistant(action, text) {
+    const panel = await ensureAiPanel();
+    if (!panel) { ui.toast('Assistant is unavailable', 'error'); return; }
+    panel.open(action, text);
+  }
+
   const MENU_ACTIONS = {
     newtab: () => state.createTab(),
     reopen: () => {
@@ -612,6 +633,9 @@
     downloads: () => panels.openPanel('downloads'),
     extensions: () => panels.openPanel('extensions'),
     privacy: () => panels.openPanel('privacy'),
+    'ai-chat': () => openAssistant('ask'),
+    'ai-summarize': () => openAssistant('summarize-short'),
+    'ai-explain': () => openAssistant('explain'),
     copyurl: copyCurrentUrl,
     screenshot: captureScreenshot,
     reader: toggleReader,
@@ -684,6 +708,12 @@
       state.store.set({ adblockStats: Object.assign({}, state.store.get().adblockStats, stats) });
       ui.renderAdblockStatus();
     });
+    if (window.electronAPI.onAiSelection) {
+      window.electronAPI.onAiSelection(selection => {
+        const text = selection && typeof selection.text === 'string' ? selection.text.slice(0, 24000) : '';
+        if (text.trim()) openAssistant('explain', text);
+      });
+    }
   }
 
   // ── Keyboard shortcuts ─────────────────────────────────────
@@ -696,6 +726,7 @@
     else if (ctrl && event.key.toLowerCase() === 'l') { event.preventDefault(); dom.omnibox.focus(); dom.omnibox.select(); }
     else if (ctrl && event.key.toLowerCase() === 'r') { event.preventDefault(); dom.webview.reload(); }
     else if (ctrl && event.key.toLowerCase() === 'd') { event.preventDefault(); state.toggleBookmark(); }
+    else if (ctrl && event.shiftKey && event.key.toLowerCase() === 'a') { event.preventDefault(); openAssistant('ask'); }
     else if (ctrl && event.shiftKey && event.key.toLowerCase() === 'i') { event.preventDefault(); window.electronAPI.openDevTools(); }
     else if (event.key === 'F12') { event.preventDefault(); window.electronAPI.openDevTools(); }
     else if (event.key === 'Escape' && findOpen) { event.preventDefault(); closeFind(); }
@@ -726,6 +757,7 @@
 
   let lastTabsSig = '';
   let lastBookmarksSig = '';
+  let lastHistorySig = '';
   let lastActiveTab = null;
   state.store.subscribe(st => {
     const tabsSig = st.tabs.map(t => `${t.id}:${t.url}:${t.title}:${t.pinned ? 1 : 0}`).join('|') + '#' + st.activeTabId;
@@ -739,6 +771,11 @@
     if (st.activeTabId !== lastActiveTab) {
       lastActiveTab = st.activeTabId;
       closeFind();
+    }
+    const historySig = st.history.map(h => h.url + h.time).join('|');
+    if (historySig !== lastHistorySig) {
+      lastHistorySig = historySig;
+      ui.renderRecent();
     }
     const bookmarksSig = st.settings.showBookmarksBar + ':' + st.bookmarks.map(b => b.url + ':' + b.title + ':' + (b.folderPath || []).join('/')).join('|');
     if (bookmarksSig !== lastBookmarksSig) {
@@ -761,7 +798,10 @@
     });
     // Wire the Chrome Web Store controls even if a later await stalls.
     if (A.store && A.store.bind) A.store.bind();
+    const date = document.getElementById('ntp-date');
+    if (date) date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date());
     ui.renderNtpShortcuts();
+    ui.renderRecent();
     ui.renderBookmarksBar();
     state.applySettings();
     state.watchSystemTheme();
@@ -786,6 +826,7 @@
     if (settings.keepTabs) state.applyKeepTabs(true);
     ui.renderTabsBar();
     ui.renderBookmarksBar();
+    if (settings.aiPanelOpen) ensureAiPanel().then(panel => panel && panel.open());
   }
 
   boot().catch(err => {
