@@ -29,9 +29,9 @@ window.Astarix = window.Astarix || {};
     svg.setAttribute('height', '15');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.6');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('stroke-width', '1.4');
+    svg.setAttribute('stroke-linecap', 'square');
+    svg.setAttribute('stroke-linejoin', 'miter');
     svg.setAttribute('aria-hidden', 'true');
     for (const d of ICON_PATHS[name] || ICON_PATHS.globe) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -169,6 +169,49 @@ window.Astarix = window.Astarix || {};
       frag.appendChild(btn);
     });
     host.textContent = '';
+    host.appendChild(frag);
+  }
+
+  // ── New Tab recent pages ───────────────────────────────────
+  function renderRecent() {
+    const host = document.getElementById('ntp-recent-list');
+    const count = document.getElementById('ntp-recent-count');
+    const freqCount = document.getElementById('ntp-freq-count');
+    const shortcuts = A.dom.ntpShortcuts;
+    if (freqCount && shortcuts) freqCount.textContent = String(shortcuts.children.length).padStart(2, '0');
+    if (!host) return;
+    const items = (A.state.store.get().history || []).slice(0, 6);
+    if (count) count.textContent = String(items.length).padStart(2, '0');
+    host.textContent = '';
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'ntp-empty';
+      empty.textContent = 'No recent pages yet';
+      host.appendChild(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    items.forEach(item => {
+      const button = document.createElement('button');
+      button.className = 'recent-row';
+      button.dataset.url = item.url;
+      const dot = document.createElement('span');
+      dot.className = 'recent-dot';
+      const main = document.createElement('span');
+      main.className = 'recent-main';
+      const title = document.createElement('span');
+      title.className = 'recent-title';
+      title.textContent = item.title || item.url;
+      const sub = document.createElement('span');
+      sub.className = 'recent-host';
+      sub.textContent = C.hostnameOf(item.url) || item.url;
+      main.appendChild(title);
+      main.appendChild(sub);
+      button.appendChild(dot);
+      button.appendChild(main);
+      button.addEventListener('click', () => A.state.navigate(item.url, A.state.createTab()));
+      frag.appendChild(button);
+    });
     host.appendChild(frag);
   }
 
@@ -520,7 +563,7 @@ window.Astarix = window.Astarix || {};
 
   A.ui = {
     renderPerfStatus, setPerfNote, renderAdblockStatus, toast, updateFindCount, showTabMenu,
-    renderTabsBar, updateTabTitleView, renderNtpShortcuts, renderBookmarksBar,
+    renderTabsBar, updateTabTitleView, renderNtpShortcuts, renderRecent, renderBookmarksBar,
     renderHistory, renderDownloads, renderBookmarks, renderExtensions, renderSettings,
   };
 })(window.Astarix);

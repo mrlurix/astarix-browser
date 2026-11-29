@@ -42,6 +42,7 @@ window.Astarix = window.Astarix || {};
         about: byId('about-panel'),
         settings: byId('settings-panel'),
         privacy: byId('privacy-panel'),
+        ai: byId('ai-panel'),
       };
     },
     get lists() {

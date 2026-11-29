@@ -28,7 +28,7 @@ const ACCENTS = {
   red: { deep: '#993b37', brand: '#c9605b', vibrant: '#d77a76', soft: '#e6a5a2' },
   orange: { deep: '#9a6127', brand: '#d08a3c', vibrant: '#dc9f5e', soft: '#e9c194' },
   pink: { deep: '#96446e', brand: '#c46a9b', vibrant: '#d187b2', soft: '#e3b3cf' },
-  teal: { deep: '#2c7a7a', brand: '#3f9f9f', vibrant: '#5cb6b6', soft: '#94d0d0' },
+  teal: { deep: '#267971', brand: '#2f8f87', vibrant: '#45a49b', soft: '#8cc5be' },
 };
 const ACCENT_KEYS = Object.keys(ACCENTS);
 
@@ -50,7 +50,7 @@ const LIMITS = {
 
 const DEFAULT_SETTINGS = {
   theme: 'auto',
-  accent: 'purple',
+  accent: 'teal',
   startup: 'session',
   homepage: 'https://www.google.com',
   showShortcuts: true,
@@ -71,6 +71,9 @@ const DEFAULT_SETTINGS = {
   keepAliveCap: 2,
   translationProvider: 'google-web',
   translationLanguage: 'en',
+  aiPanelWidth: 380,
+  aiPanelOpen: false,
+  aiContextEnabled: false,
 };
 
 const DEFAULT_SHORTCUTS = [
@@ -123,7 +126,7 @@ function sanitizeSettings(raw) {
   if (!hasEngine(s.engine)) s.engine = 'google';
   if (s.theme !== 'dark' && s.theme !== 'light' && s.theme !== 'auto') s.theme = 'auto';
   if (s.startup !== 'session' && s.startup !== 'homepage' && s.startup !== 'newtab') s.startup = 'session';
-  if (!ACCENT_KEYS.includes(s.accent)) s.accent = 'purple';
+  if (!ACCENT_KEYS.includes(s.accent)) s.accent = 'teal';
   if (!isValidHttpUrl(s.homepage)) s.homepage = DEFAULT_SETTINGS.homepage;
   if (typeof s.showShortcuts !== 'boolean') s.showShortcuts = true;
   if (typeof s.showBookmarksBar !== 'boolean') s.showBookmarksBar = true;
@@ -148,6 +151,10 @@ function sanitizeSettings(raw) {
   s.zoom = Math.min(LIMITS.ZOOM_MAX, Math.max(LIMITS.ZOOM_MIN, s.zoom));
   if (typeof s.downloadsDir !== 'string' || s.downloadsDir.length > 260 || s.downloadsDir.includes('\0')) s.downloadsDir = '';
   if (s.perfMode !== 'auto' && s.perfMode !== 'on' && s.perfMode !== 'off') s.perfMode = 'auto';
+  if (!Number.isInteger(s.aiPanelWidth)) s.aiPanelWidth = 380;
+  s.aiPanelWidth = Math.min(720, Math.max(300, s.aiPanelWidth));
+  if (typeof s.aiPanelOpen !== 'boolean') s.aiPanelOpen = false;
+  if (typeof s.aiContextEnabled !== 'boolean') s.aiContextEnabled = false;
   return s;
 }
 

@@ -11,21 +11,27 @@
 <body>
   <div id="chrome">
     <div id="topbar">
+      <div id="brand">
+        <span class="brand-word">ASTARIX</span>
+        <span class="brand-index">01</span>
+      </div>
       <div id="tabs-area">
         <div id="tabs-bar"></div>
-        <button id="newtab-btn" title="New tab (Ctrl+T)" aria-label="New tab"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg></button>
+        <button id="newtab-btn" title="New tab (Ctrl+T)" aria-label="New tab"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M10 4.5v11M4.5 10h11"/></svg></button>
       </div>
       <div id="window-controls">
         <button class="win-btn" id="min-btn" aria-label="Minimize"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="0" y="4.5" width="10" height="1" fill="currentColor"/></svg></button>
-        <button class="win-btn" id="max-btn" aria-label="Maximize or restore"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="0.5" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
+        <button class="win-btn" id="max-btn" aria-label="Maximize or restore"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
         <button class="win-btn close" id="close-btn" aria-label="Close window"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.2"/></svg></button>
       </div>
     </div>
 
     <div id="toolbar">
-      <button class="nav-btn" id="back-btn" title="Back (Alt+Left)" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg></button>
-      <button class="nav-btn" id="fwd-btn" title="Forward (Alt+Right)" aria-label="Forward"><svg viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg></button>
-      <button class="nav-btn" id="reload-btn" title="Reload or stop (Ctrl+R)" aria-label="Reload"><svg viewBox="0 0 20 20"><path d="M15.5 7A6 6 0 1 0 16 11"/><path d="M15.5 3.5V7H12"/></svg></button>
+      <div class="nav-group">
+        <button class="nav-btn" id="back-btn" title="Back (Alt+Left)" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg></button>
+        <button class="nav-btn" id="fwd-btn" title="Forward (Alt+Right)" aria-label="Forward"><svg viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg></button>
+        <button class="nav-btn" id="reload-btn" title="Reload or stop (Ctrl+R)" aria-label="Reload"><svg viewBox="0 0 20 20"><path d="M15.5 7A6 6 0 1 0 16 11"/><path d="M15.5 3.5V7H12"/></svg></button>
+      </div>
 
       <div id="omnibox-container">
         <div id="url-badge" title="Connection security"><svg viewBox="0 0 20 20"><rect x="4.5" y="8.5" width="11" height="8" rx="1.5"/><path d="M7 8.5V6a3 3 0 0 1 6 0v2.5"/></svg></div>
@@ -33,287 +39,379 @@
         <div id="omnibox-suggestions" class="hidden"></div>
       </div>
 
-      <button class="nav-btn" id="bookmark-btn" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page">
-        <svg viewBox="0 0 20 20"><path d="M5 3.5h10v13l-5-3.2-5 3.2z"/></svg>
-      </button>
-
-      <button class="nav-btn" id="menu-btn" title="Browser menu" aria-label="Browser menu" aria-haspopup="menu">
-        <svg viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="10" cy="15.5" r="1.2"/></svg>
-      </button>
+      <div class="tool-group">
+        <button class="nav-btn" id="bookmark-btn" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page"><svg viewBox="0 0 20 20"><path d="M5 3.5h10v13l-5-3.2-5 3.2z"/></svg></button>
+        <button class="ai-entry" id="ai-btn" title="Astarix Assistant (Ctrl+Shift+A)" aria-label="Open Astarix Assistant">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5 8.4 11.6 2.5 10l5.9-1.6z"/></svg>
+          <span>Ask</span>
+        </button>
+        <button class="nav-btn" id="menu-btn" title="Browser menu" aria-label="Browser menu" aria-haspopup="menu"><svg viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="10" cy="15.5" r="1.2"/></svg></button>
+      </div>
     </div>
 
     <div id="find-bar" class="hidden" role="search">
-      <button id="find-prev" title="Previous match" aria-label="Previous match"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15V5M5.5 9.5 10 5l4.5 4.5"/></svg></button>
-      <button id="find-next" title="Next match" aria-label="Next match"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5v10M5.5 10.5 10 15l4.5-4.5"/></svg></button>
+      <button id="find-prev" title="Previous match" aria-label="Previous match"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 15V5M5.5 9.5 10 5l4.5 4.5"/></svg></button>
+      <button id="find-next" title="Next match" aria-label="Next match"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 5v10M5.5 10.5 10 15l4.5-4.5"/></svg></button>
       <input id="find-input" type="text" placeholder="Find in page" aria-label="Find in page" spellcheck="false" autocomplete="off">
       <span id="find-count" aria-live="polite">0/0</span>
-      <button id="find-close" title="Close find bar" aria-label="Close find bar"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+      <button id="find-close" title="Close find bar" aria-label="Close find bar"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
     </div>
   </div>
 
   <div id="bm-bar" class="hidden"></div>
 
-  <div id="content">
-    <webview id="webview"></webview>
-    <div id="ntp">
-      <div id="ntp-center">
-        <div id="ntp-logo-wrap">
-          <img id="ntp-logo" src="logo.png" alt="Astarix" width="38" height="38">
-          <div id="ntp-logo-glow"></div>
+  <div id="workspace">
+    <div id="content">
+      <webview id="webview"></webview>
+      <div id="ntp">
+        <div id="ntp-desk">
+          <header id="ntp-masthead">
+            <span class="mast-word">ASTARIX</span>
+            <span class="mast-rule"></span>
+            <span id="ntp-date" class="micro"></span>
+            <span class="mast-spacer"></span>
+            <img id="ntp-logo" src="logo.png" alt="Astarix" width="24" height="24">
+          </header>
+          <section id="ntp-hero">
+            <label class="micro" for="ntp-search">SEARCH OR ADDRESS</label>
+            <div id="ntp-search-wrap">
+              <span id="ntp-search-engine" class="engine-indicator">G</span>
+              <input type="text" id="ntp-search" placeholder="Search the web or type an address" autofocus aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+              <button id="ntp-ask" title="Ask the assistant" aria-label="Ask the assistant"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5 8.4 11.6 2.5 10l5.9-1.6z"/></svg><span>Ask AI</span></button>
+            </div>
+          </section>
+          <div id="ntp-columns">
+            <section id="ntp-frequent">
+              <div class="ntp-col-head"><span class="micro" id="ntp-section-label">FREQUENT SITES</span><span class="col-count" id="ntp-freq-count">08</span></div>
+              <div id="ntp-shortcuts"></div>
+            </section>
+            <section id="ntp-recent">
+              <div class="ntp-col-head"><span class="micro">RECENT PAGES</span><span class="col-count" id="ntp-recent-count">00</span></div>
+              <div id="ntp-recent-list"><div class="ntp-empty">No recent pages yet</div></div>
+            </section>
+          </div>
+          <footer id="ntp-foot">
+            <span class="micro">LOCAL SESSION · NO TELEMETRY</span>
+            <span class="ntp-hint">Ctrl+T new tab &nbsp;·&nbsp; Ctrl+F find &nbsp;·&nbsp; Ctrl+Shift+A assistant</span>
+          </footer>
         </div>
-        <h1 id="ntp-heading">Astarix</h1>
-        <p id="ntp-sub">Browse the web, your way</p>
-        <div id="ntp-search-wrap">
-          <div id="ntp-search-engine" class="engine-indicator">G</div>
-          <input type="text" id="ntp-search" placeholder="Search or enter address" autofocus>
+      </div>
+    </div>
+
+    <div id="ai-panel" class="side-panel hidden" aria-label="Astarix Assistant">
+      <div id="ai-resizer" role="separator" aria-orientation="vertical" aria-label="Resize assistant panel" tabindex="0"></div>
+      <div class="panel-header ai-header">
+        <div class="ai-heading"><span class="micro">ASTARIX / ASSISTANT</span><span class="panel-title">Ask</span></div>
+        <div class="ai-head-actions">
+          <button id="ai-new" title="New conversation" aria-label="New conversation">New</button>
+          <button id="ai-clear" title="Clear conversation" aria-label="Clear conversation">Clear</button>
+          <button class="panel-close" id="ai-close" title="Close assistant" aria-label="Close assistant">×</button>
         </div>
-        <div id="ntp-section-label">Bookmarks</div>
-        <div id="ntp-shortcuts"></div>
+      </div>
+      <div class="ai-provider-strip"><span class="status-dot" id="ai-status-dot"></span><span id="ai-provider-chip">Not configured</span><button id="ai-open-settings" aria-label="Open AI settings">Settings</button></div>
+      <div class="ai-actions" role="group" aria-label="Assistant actions">
+        <button data-ai-action="ask" class="active">Ask</button>
+        <button data-ai-action="summarize-short">Summarize</button>
+        <button data-ai-action="explain">Explain</button>
+        <button data-ai-action="rewrite">Rewrite</button>
+      </div>
+      <div class="ai-transcript" id="ai-transcript" aria-live="polite">
+        <div class="ai-empty" id="ai-empty">No conversation yet. Ask a question, or choose an action above.</div>
+      </div>
+      <div class="ai-disclosure" id="ai-disclosure" hidden></div>
+      <form class="ai-composer" id="ai-composer">
+        <textarea id="ai-input" rows="2" placeholder="Write a message" aria-label="Message to the assistant" spellcheck="true"></textarea>
+        <div class="ai-composer-row">
+          <label class="ai-context-toggle"><input type="checkbox" id="ai-context-toggle"> Include this page</label>
+          <span class="ai-hint" id="ai-hint">Page content is never sent automatically</span>
+          <button type="submit" id="ai-send" aria-label="Send message">Send</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="history-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">LIBRARY</span><span class="panel-title">History</span><button class="panel-close" id="history-close" aria-label="Close history">×</button></div>
+      <div class="panel-body" id="history-list"><div class="panel-empty">No history yet</div></div>
+      <div class="panel-footer"><button class="panel-btn" id="history-clear">Clear all history</button></div>
+    </div>
+
+    <div id="downloads-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">LIBRARY</span><span class="panel-title">Downloads</span><button class="panel-close" id="downloads-close" aria-label="Close downloads">×</button></div>
+      <div class="panel-body" id="downloads-list"><div class="panel-empty">No downloads yet</div></div>
+      <div class="panel-footer"><button class="panel-btn" id="downloads-clear">Clear list</button></div>
+    </div>
+
+    <div id="bookmarks-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">LIBRARY</span><span class="panel-title">Bookmarks</span><button class="panel-close" id="bookmarks-close" aria-label="Close bookmarks">×</button></div>
+      <div class="panel-body" id="bookmarks-list"><div class="panel-empty">No bookmarks yet</div></div>
+      <div class="panel-footer"><button class="panel-btn" id="bookmarks-clear">Clear all bookmarks</button></div>
+    </div>
+
+    <div id="extensions-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">TOOLS</span><span class="panel-title">Extensions</span><button class="panel-close" id="extensions-close" aria-label="Close extensions">×</button></div>
+      <div class="panel-body">
+        <div class="ext-store">
+          <div class="ext-store-title">Install from Chrome Web Store</div>
+          <div class="ext-store-row">
+            <input type="text" id="store-id-input" placeholder="Extension ID or store link" spellcheck="false" autocomplete="off" aria-label="Extension ID or store link">
+            <button class="ext-store-btn" id="store-install-btn">Install</button>
+            <button class="ext-store-btn ghost" id="store-file-btn" title="Install a .crx file from your computer">From .crx file</button>
+          </div>
+          <div class="ext-store-note" id="store-status">Extensions are screened before they run. Broad site access and powerful permissions are blocked.</div>
+        </div>
+        <div id="extensions-list"><div class="panel-empty">No extensions loaded</div></div>
+      </div>
+      <div class="panel-footer"><button class="panel-btn" id="ext-load-btn">Load unpacked folder</button></div>
+    </div>
+
+    <div id="about-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">SYSTEM</span><span class="panel-title">About</span><button class="panel-close" id="about-close" aria-label="Close about">×</button></div>
+      <div class="panel-body">
+        <img class="about-logo" src="logo.png" alt="Astarix" width="44" height="44">
+        <div class="about-name">Astarix</div>
+        <div class="about-ver">Version 1.4.0</div>
+        <div class="about-detail"><span class="ad-label">Engine</span><span class="ad-value">Chromium 143</span></div>
+        <div class="about-detail"><span class="ad-label">Runtime</span><span class="ad-value">Electron 43</span></div>
+        <div class="about-detail"><span class="ad-label">Platform</span><span class="ad-value">Windows x64</span></div>
+        <div class="about-update">
+          <div class="settings-section-title">Updates</div>
+          <div id="update-status">Not checked in this session</div>
+          <div id="update-notes" class="update-notes"></div>
+          <button class="panel-btn" id="update-check">Check for updates</button>
+          <button class="panel-btn hidden" id="update-open">Open release page</button>
+        </div>
+        <div class="about-update">
+          <div class="settings-section-title">Resource usage</div>
+          <div id="metrics-value">Not measured yet</div>
+          <button class="panel-btn" id="show-metrics">Measure now</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="privacy-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">CONTROLS</span><span class="panel-title">Privacy &amp; data</span><button class="panel-close" id="privacy-close" aria-label="Close privacy">×</button></div>
+      <div class="panel-body settings-body">
+        <div class="settings-section">
+          <div class="settings-section-title">Clear browsing data</div>
+          <label class="check-row"><input type="checkbox" id="clear-history" checked> Browsing history</label>
+          <label class="check-row"><input type="checkbox" id="clear-cache" checked> HTTP cache</label>
+          <label class="check-row"><input type="checkbox" id="clear-cookies" checked>Cookies</label>
+          <label class="check-row"><input type="checkbox" id="clear-local"> Local storage</label>
+          <label class="check-row"><input type="checkbox" id="clear-indexed"> IndexedDB</label>
+          <label class="check-row"><input type="checkbox" id="clear-workers"> Service workers</label>
+          <label class="check-row"><input type="checkbox" id="clear-other"> Other site storage</label>
+          <div class="setting-row"><span>History age</span>
+            <select id="clear-range">
+              <option value="hour">Past hour</option>
+              <option value="day">Past day</option>
+              <option value="week">Past week</option>
+              <option value="month">Past month</option>
+              <option value="all" selected>All time</option>
+            </select>
+          </div>
+          <div class="setting-note">Site storage and cache are cleared for all time. Bookmarks, downloads and app settings are preserved.</div>
+          <button class="settings-reset" id="clear-data-confirm">Clear selected data</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="settings-panel" class="side-panel hidden">
+      <div class="panel-header"><span class="micro">PREFERENCES</span><span class="panel-title">Settings</span><button class="panel-close" id="settings-close" aria-label="Close settings">×</button></div>
+      <div class="panel-body settings-body">
+        <div class="settings-layout">
+          <nav class="settings-nav" id="settings-nav" aria-label="Settings sections">
+            <button type="button" data-target="settings-appearance" class="active"><span class="nav-num">01</span>Appearance</button>
+            <button type="button" data-target="settings-general"><span class="nav-num">02</span>General</button>
+            <button type="button" data-target="settings-search"><span class="nav-num">03</span>Search</button>
+            <button type="button" data-target="settings-ai"><span class="nav-num">04</span>AI assistant</button>
+            <button type="button" data-target="settings-privacy"><span class="nav-num">05</span>Privacy &amp; security</button>
+            <button type="button" data-target="settings-performance"><span class="nav-num">06</span>Performance</button>
+            <button type="button" data-target="settings-downloads"><span class="nav-num">07</span>Downloads</button>
+            <button type="button" data-target="settings-language"><span class="nav-num">08</span>Language</button>
+            <button type="button" data-target="settings-advanced"><span class="nav-num">09</span>Advanced</button>
+          </nav>
+          <div class="settings-content" id="settings-content">
+            <div class="settings-section" id="settings-appearance">
+              <div class="settings-section-title">Appearance</div>
+              <div class="setting-row"><span>Theme</span>
+                <select id="set-theme">
+                  <option value="auto">Follow system</option>
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+              </div>
+              <div class="setting-row"><span>Darken light websites</span><input type="checkbox" id="set-dark-sites"></div>
+              <div class="setting-row"><span>Show bookmarks bar</span><input type="checkbox" id="set-bookmarks-bar"></div>
+              <div class="setting-actions">
+                <button class="mini-btn" id="dark-except-current">Except current site</button>
+                <button class="mini-btn" id="clear-dark-exceptions">Clear exceptions</button>
+              </div>
+              <div class="setting-row"><span>Accent color</span>
+                <div class="swatch-row" id="set-accent-row">
+                  <button class="swatch" data-accent="purple" style="background:#6c5fd0" title="Indigo" aria-label="Indigo accent"></button>
+                  <button class="swatch" data-accent="blue" style="background:#4f78c7" title="Blue" aria-label="Blue accent"></button>
+                  <button class="swatch" data-accent="green" style="background:#3f9f6e" title="Green" aria-label="Green accent"></button>
+                  <button class="swatch" data-accent="red" style="background:#c9605b" title="Red" aria-label="Red accent"></button>
+                  <button class="swatch" data-accent="orange" style="background:#d08a3c" title="Orange" aria-label="Orange accent"></button>
+                  <button class="swatch" data-accent="pink" style="background:#c46a9b" title="Pink" aria-label="Pink accent"></button>
+                  <button class="swatch" data-accent="teal" style="background:#2f8f87" title="Teal" aria-label="Teal accent"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section" id="settings-general">
+              <div class="settings-section-title">General</div>
+              <div class="setting-row"><span>Open with</span>
+                <select id="set-startup">
+                  <option value="session">Continue previous session</option>
+                  <option value="newtab">New tab</option>
+                  <option value="homepage">Homepage</option>
+                </select>
+              </div>
+              <div class="setting-row"><span>Homepage URL</span><input type="text" id="set-homepage" placeholder="https://example.com"></div>
+              <div class="setting-row"><span>Restore saved session</span><input type="checkbox" id="set-restore-session"></div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">New tab page</div>
+              <div class="setting-row"><span>Show shortcuts</span><input type="checkbox" id="set-shortcuts"></div>
+              <div class="setting-row"><span>Background color</span><input type="color" id="set-ntp-bg" value="#101315"></div>
+            </div>
+
+            <div class="settings-section" id="settings-search">
+              <div class="settings-section-title">Search</div>
+              <div class="setting-row"><span>Search engine</span>
+                <select id="set-engine">
+                  <option value="google">Google</option>
+                  <option value="bing">Bing</option>
+                  <option value="duckduckgo">DuckDuckGo</option>
+                </select>
+              </div>
+              <div class="setting-row"><span>Search suggestions</span><input type="checkbox" id="set-suggestions"></div>
+            </div>
+
+            <div class="settings-section" id="settings-ai">
+              <div class="settings-section-title">AI assistant</div>
+              <div class="setting-row"><span>Enable assistant</span><input type="checkbox" id="ai-enable"></div>
+              <div class="setting-row"><span>Provider</span><select id="ai-provider"></select></div>
+              <div class="setting-row"><span>Display name</span><input type="text" id="ai-display-name" maxlength="80"></div>
+              <div class="setting-row"><span>API endpoint</span><input type="text" id="ai-endpoint" spellcheck="false" autocomplete="off"></div>
+              <div class="setting-row"><span>Model</span><input type="text" id="ai-model" maxlength="120" spellcheck="false"></div>
+              <div class="setting-row"><span>Temperature</span><input type="number" id="ai-temperature" min="0" max="2" step="0.1"></div>
+              <div class="setting-row"><span>Max response tokens</span><input type="number" id="ai-max-tokens" min="64" max="8192" step="64"></div>
+              <div class="setting-row"><span>Request timeout (ms)</span><input type="number" id="ai-timeout" min="5000" max="120000" step="1000"></div>
+              <div class="setting-row"><span>Allow local endpoint</span><input type="checkbox" id="ai-allow-local"></div>
+              <div class="setting-note">Local HTTP endpoints are limited to loopback and must be enabled here. Remote endpoints require HTTPS. Private network addresses are blocked.</div>
+              <div class="setting-row"><span>API key</span><input type="password" id="ai-key" placeholder="Paste a key to replace the saved one" autocomplete="off" spellcheck="false"></div>
+              <div class="setting-actions">
+                <button class="mini-btn" id="ai-key-save">Save key</button>
+                <button class="mini-btn" id="ai-key-clear">Remove key</button>
+                <button class="mini-btn" id="ai-test">Test connection</button>
+              </div>
+              <div class="setting-note" id="ai-key-status">No key stored</div>
+              <div class="setting-note" id="ai-secure-note"></div>
+              <div class="setting-note" id="ai-test-status"></div>
+              <div class="setting-note">Keys are stored with the operating system credential store when available. Astarix never sends a key to the renderer, logs it, or shows it after saving. If no credential store is available, you must explicitly choose session-only storage before a key is used.</div>
+              <div class="setting-note">Page content, selected text and pasted text are sent only after you act. Astarix discloses the provider and address first. Treat page content as untrusted data and do not send private pages.</div>
+              <div class="setting-actions">
+                <button class="mini-btn" id="ai-clear-history">Clear conversation</button>
+                <button class="mini-btn" id="ai-reset">Reset provider configuration</button>
+              </div>
+              <div class="setting-note" id="ai-save-status"></div>
+            </div>
+
+            <div class="settings-section" id="settings-downloads">
+              <div class="settings-section-title">Downloads &amp; zoom</div>
+              <div class="setting-row"><span>Default zoom</span>
+                <select id="set-zoom">
+                  <option value="0.75">75%</option>
+                  <option value="0.9">90%</option>
+                  <option value="1">100%</option>
+                  <option value="1.1">110%</option>
+                  <option value="1.25">125%</option>
+                  <option value="1.5">150%</option>
+                </select>
+              </div>
+              <div class="setting-row"><span>Downloads folder</span><input type="text" id="set-downloads" placeholder="C:\Users\You\Downloads"></div>
+            </div>
+
+            <div class="settings-section" id="settings-privacy">
+              <div class="settings-section-title">Privacy &amp; security</div>
+              <div class="setting-row"><span>Ad &amp; tracker protection</span><input type="checkbox" id="set-adblock"></div>
+              <div class="setting-note" id="adblock-status">On, loading filter status</div>
+              <div class="setting-actions">
+                <button class="mini-btn" id="adblock-update">Update filters</button>
+                <button class="mini-btn" id="trust-current-site">Trust current site</button>
+              </div>
+              <div class="setting-row"><span>HTTPS-only mode</span><input type="checkbox" id="set-https-only"></div>
+              <div class="setting-note">HTTP addresses are upgraded to HTTPS. A failed upgrade is never silently downgraded.</div>
+            </div>
+
+            <div class="settings-section" id="settings-language">
+              <div class="settings-section-title">Language &amp; translation</div>
+              <div class="setting-row"><span>Provider</span>
+                <select id="set-translation-provider">
+                  <option value="google-web">Google Translate (web)</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <div class="setting-row"><span>Target language</span><input type="text" id="set-translation-language" value="en" maxlength="5"></div>
+              <div class="setting-note">Translation opens the provider in a new tab after disclosure. No API keys are stored and no translated HTML is injected.</div>
+            </div>
+
+            <div class="settings-section" id="settings-performance">
+              <div class="settings-section-title">Performance</div>
+              <div class="setting-row"><span>Performance mode</span>
+                <select id="set-perf">
+                  <option value="auto">Auto</option>
+                  <option value="on">On (low-end PCs)</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <div class="setting-note" id="set-perf-status"></div>
+              <div class="setting-row"><span>Keep tabs loaded (optional)</span><input type="checkbox" id="set-keep-tabs"></div>
+              <div class="setting-row"><span>Live tab limit</span>
+                <select id="set-keep-cap">
+                  <option value="1">1 tab</option>
+                  <option value="2">2 tabs</option>
+                  <option value="3">3 tabs</option>
+                </select>
+              </div>
+              <div class="setting-note">Off by default. Up to three recent pages stay loaded when enabled. Older live tabs are evicted and reload when revisited.</div>
+            </div>
+
+            <div class="settings-section" id="settings-advanced">
+              <div class="settings-section-title">Advanced</div>
+              <div class="setting-note">Reset every setting to its default. Bookmarks, history and downloads are not affected.</div>
+              <button class="settings-reset" id="set-reset">Reset all settings</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <div id="panel-overlay" class="hidden"></div>
-
-  <div id="history-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">History</span><button class="panel-close" id="history-close">✕</button></div>
-    <div class="panel-body" id="history-list"><div class="panel-empty">No history yet</div></div>
-    <div class="panel-footer"><button class="panel-btn" id="history-clear">Clear All</button></div>
-  </div>
-
-  <div id="downloads-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">Downloads</span><button class="panel-close" id="downloads-close">✕</button></div>
-    <div class="panel-body" id="downloads-list"><div class="panel-empty">No downloads yet</div></div>
-    <div class="panel-footer"><button class="panel-btn" id="downloads-clear">Clear All</button></div>
-  </div>
-
-  <div id="bookmarks-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">Bookmarks</span><button class="panel-close" id="bookmarks-close">✕</button></div>
-    <div class="panel-body" id="bookmarks-list"><div class="panel-empty">No bookmarks yet</div></div>
-    <div class="panel-footer"><button class="panel-btn" id="bookmarks-clear">Clear All</button></div>
-  </div>
-
-  <div id="extensions-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">Extensions</span><button class="panel-close" id="extensions-close">✕</button></div>
-    <div class="panel-body">
-      <div class="ext-store">
-        <div class="ext-store-title">Install from Chrome Web Store</div>
-        <div class="ext-store-row">
-          <input type="text" id="store-id-input" placeholder="Paste an extension ID or store link" spellcheck="false" autocomplete="off">
-          <button class="ext-store-btn" id="store-install-btn">Install</button>
-          <button class="ext-store-btn ghost" id="store-file-btn" title="Install a .crx file from your computer">From .crx file</button>
-        </div>
-        <div class="ext-store-note" id="store-status">Extensions are screened before they run. Broad site access and powerful permissions are blocked.</div>
-      </div>
-      <div id="extensions-list">
-        <div class="panel-empty">No extensions loaded</div>
-      </div>
-    </div>
-    <div class="panel-footer" style="display:flex;gap:6px">
-      <button class="panel-btn" id="ext-load-btn">Load from Folder</button>
-    </div>
-  </div>
-
-  <div id="about-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">About</span><button class="panel-close" id="about-close">✕</button></div>
-    <div class="panel-body">
-      <img class="about-logo" src="logo.png" alt="Astarix" width="44" height="44">
-      <div class="about-name">Astarix</div>
-      <div class="about-ver">Version 1.4.0</div>
-      <div class="about-detail"><span class="ad-label">Engine</span><span class="ad-value">Chromium 143</span></div>
-      <div class="about-detail"><span class="ad-label">Runtime</span><span class="ad-value">Electron 43</span></div>
-      <div class="about-detail"><span class="ad-label">Platform</span><span class="ad-value">Windows x64</span></div>
-      <div class="about-update">
-        <div class="settings-section-title">Updates</div>
-        <div id="update-status">Not checked in this session</div>
-        <div id="update-notes" class="update-notes"></div>
-        <button class="panel-btn" id="update-check">Check for Updates</button>
-        <button class="panel-btn hidden" id="update-open">Open Official Release Page</button>
-      </div>
-      <div class="about-update">
-        <div class="settings-section-title">Resource Usage</div>
-        <div id="metrics-value">Not measured yet</div>
-        <button class="panel-btn" id="show-metrics">Measure Now</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="privacy-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">Privacy &amp; Data</span><button class="panel-close" id="privacy-close">✕</button></div>
-    <div class="panel-body settings-body">
-      <div class="settings-section">
-        <div class="settings-section-title">Clear Browsing Data</div>
-        <label class="check-row"><input type="checkbox" id="clear-history" checked> Browsing history</label>
-        <label class="check-row"><input type="checkbox" id="clear-cache" checked> HTTP cache</label>
-        <label class="check-row"><input type="checkbox" id="clear-cookies" checked> Cookies</label>
-        <label class="check-row"><input type="checkbox" id="clear-local"> Local storage</label>
-        <label class="check-row"><input type="checkbox" id="clear-indexed"> IndexedDB</label>
-        <label class="check-row"><input type="checkbox" id="clear-workers"> Service workers</label>
-        <label class="check-row"><input type="checkbox" id="clear-other"> Other site storage (filesystem, CacheStorage, WebSQL, shader cache)</label>
-        <div class="setting-row"><span>History age</span>
-          <select id="clear-range">
-            <option value="hour">Past hour</option>
-            <option value="day">Past day</option>
-            <option value="week">Past week</option>
-            <option value="month">Past month</option>
-            <option value="all" selected>All time</option>
-          </select>
-        </div>
-        <div class="setting-note">Website storage and cache are cleared for all time. The age selector applies only to Astarix history. Extensions, bookmarks, downloads and settings are preserved.</div>
-        <button class="settings-reset" id="clear-data-confirm">Clear Selected Data</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="settings-panel" class="side-panel hidden">
-    <div class="panel-header"><span class="panel-title">Settings</span><button class="panel-close" id="settings-close">✕</button></div>
-    <div class="panel-body settings-body">
-      <div class="settings-layout">
-        <nav class="settings-nav" id="settings-nav" aria-label="Settings sections">
-          <button type="button" data-target="settings-appearance" class="active">Appearance</button>
-          <button type="button" data-target="settings-general">General</button>
-          <button type="button" data-target="settings-search">Search</button>
-          <button type="button" data-target="settings-privacy">Privacy &amp; security</button>
-          <button type="button" data-target="settings-performance">Performance</button>
-          <button type="button" data-target="settings-downloads">Downloads</button>
-          <button type="button" data-target="settings-language">Language</button>
-          <button type="button" data-target="settings-advanced">Advanced</button>
-        </nav>
-        <div class="settings-content" id="settings-content">
-      <div class="settings-section" id="settings-appearance">
-        <div class="settings-section-title">Appearance</div>
-        <div class="setting-row"><span>Theme</span>
-          <select id="set-theme">
-            <option value="auto">Auto (follow system)</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-          </select>
-        </div>
-        <div class="setting-row"><span>Darken light websites</span><input type="checkbox" id="set-dark-sites"></div>
-        <div class="setting-row"><span>Show bookmarks bar</span><input type="checkbox" id="set-bookmarks-bar"></div>
-        <div class="setting-actions">
-          <button class="mini-btn" id="dark-except-current">Except current site</button>
-          <button class="mini-btn" id="clear-dark-exceptions">Clear exceptions</button>
-        </div>
-        <div class="setting-row"><span>Accent Color</span>
-          <div class="swatch-row" id="set-accent-row">
-            <button class="swatch" data-accent="purple" style="background:#6c5fd0" title="Indigo"></button>
-            <button class="swatch" data-accent="blue" style="background:#4f78c7" title="Blue"></button>
-            <button class="swatch" data-accent="green" style="background:#3f9f6e" title="Green"></button>
-            <button class="swatch" data-accent="red" style="background:#c9605b" title="Red"></button>
-            <button class="swatch" data-accent="orange" style="background:#d08a3c" title="Orange"></button>
-            <button class="swatch" data-accent="pink" style="background:#c46a9b" title="Pink"></button>
-            <button class="swatch" data-accent="teal" style="background:#3f9f9f" title="Teal"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="settings-section" id="settings-general">
-        <div class="settings-section-title">General</div>
-        <div class="setting-row"><span>Open with</span>
-          <select id="set-startup">
-            <option value="session">Continue previous session</option>
-            <option value="newtab">New Tab</option>
-            <option value="homepage">Homepage</option>
-          </select>
-        </div>
-        <div class="setting-row"><span>Homepage URL</span><input type="text" id="set-homepage" placeholder="https://example.com"></div>
-        <div class="setting-row"><span>Restore saved session</span><input type="checkbox" id="set-restore-session"></div>
-      </div>
-
-      <div class="settings-section">
-        <div class="settings-section-title">New tab page</div>
-        <div class="setting-row"><span>Show shortcuts</span><input type="checkbox" id="set-shortcuts"></div>
-        <div class="setting-row"><span>Background color</span><input type="color" id="set-ntp-bg" value="#000000"></div>
-      </div>
-
-      <div class="settings-section" id="settings-search">
-        <div class="settings-section-title">Search</div>
-        <div class="setting-row"><span>Search engine</span>
-          <select id="set-engine">
-            <option value="google">Google</option>
-            <option value="bing">Bing</option>
-            <option value="duckduckgo">DuckDuckGo</option>
-          </select>
-        </div>
-        <div class="setting-row"><span>Search suggestions</span><input type="checkbox" id="set-suggestions"></div>
-      </div>
-
-      <div class="settings-section" id="settings-downloads">
-        <div class="settings-section-title">Downloads &amp; zoom</div>
-        <div class="setting-row"><span>Default zoom</span>
-          <select id="set-zoom">
-            <option value="0.75">75%</option>
-            <option value="0.9">90%</option>
-            <option value="1">100%</option>
-            <option value="1.1">110%</option>
-            <option value="1.25">125%</option>
-            <option value="1.5">150%</option>
-          </select>
-        </div>
-        <div class="setting-row"><span>Downloads folder</span><input type="text" id="set-downloads" placeholder="C:\Users\You\Downloads"></div>
-      </div>
-
-      <div class="settings-section" id="settings-privacy">
-        <div class="settings-section-title">Privacy &amp; security</div>
-        <div class="setting-row"><span>Ad &amp; tracker protection</span><input type="checkbox" id="set-adblock"></div>
-        <div class="setting-note" id="adblock-status">On · loading filter status</div>
-        <div class="setting-actions">
-          <button class="mini-btn" id="adblock-update">Update Filters</button>
-          <button class="mini-btn" id="trust-current-site">Trust Current Site</button>
-        </div>
-        <div class="setting-row"><span>HTTPS-only mode</span><input type="checkbox" id="set-https-only"></div>
-        <div class="setting-note">HTTP addresses are upgraded to HTTPS. A failed upgrade is never silently downgraded; an explicit retry is offered.</div>
-      </div>
-
-      <div class="settings-section" id="settings-language">
-        <div class="settings-section-title">Language &amp; translation</div>
-        <div class="setting-row"><span>Provider</span>
-          <select id="set-translation-provider">
-            <option value="google-web">Google Translate (web)</option>
-            <option value="off">Off</option>
-          </select>
-        </div>
-        <div class="setting-row"><span>Target language</span><input type="text" id="set-translation-language" value="en" maxlength="5"></div>
-        <div class="setting-note">Translation opens the provider in a new tab after disclosure. No API keys are stored and no translated HTML is injected.</div>
-      </div>
-
-      <div class="settings-section" id="settings-performance">
-        <div class="settings-section-title">Performance</div>
-        <div class="setting-row"><span>Performance mode</span>
-          <select id="set-perf">
-            <option value="auto">Auto</option>
-            <option value="on">On (low-end PCs)</option>
-            <option value="off">Off</option>
-          </select>
-        </div>
-        <div class="setting-note" id="set-perf-status"></div>
-        <div class="setting-row"><span>Keep tabs loaded (optional)</span><input type="checkbox" id="set-keep-tabs"></div>
-        <div class="setting-row"><span>Live tab limit</span>
-          <select id="set-keep-cap">
-            <option value="1">1 tab</option>
-            <option value="2">2 tabs</option>
-            <option value="3">3 tabs</option>
-          </select>
-        </div>
-        <div class="setting-note">Off by default. When enabled, up to three recent pages stay loaded; older live tabs are evicted and reload when revisited.</div>
-      </div>
-
-      <div class="settings-section" id="settings-advanced">
-        <div class="settings-section-title">Advanced</div>
-        <div class="setting-note">Reset every setting to its default. Your bookmarks, history and downloads are not affected.</div>
-        <button class="settings-reset" id="set-reset">Reset all settings</button>
-      </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="menu-overlay" class="hidden"></div>
+  <div id="ai-consent" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ai-consent-title">
+    <div class="dlg">
+      <span class="micro">DATA DISCLOSURE</span>
+      <h2 id="ai-consent-title">Send this page to the assistant provider?</h2>
+      <p>Astarix will send at most 24,000 characters of visible page text and the sanitized address to <strong id="ai-consent-provider">the configured provider</strong> at <strong id="ai-consent-host">the configured endpoint</strong>. Page content is untrusted data. Do not send private or sensitive pages.</p>
+      <div class="dlg-actions">
+        <button id="ai-consent-cancel">Cancel</button>
+        <button id="ai-consent-send" class="primary">Send page</button>
+      </div>
+    </div>
+  </div>
   <div id="hamburger-menu" class="hidden" role="menu" aria-label="Browser menu">
-    <div class="menu-header"><span class="menu-header-title">Astarix</span><span class="menu-header-ver">v1.4</span></div>
-    <div class="menu-item" data-action="newtab" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2"/><path d="M10 7v6M7 10h6"/></svg></div><span>New tab</span></div>
+    <div class="menu-header"><span class="menu-header-title">ASTARIX</span><span class="menu-header-ver">v1.4</span></div>
+    <div class="menu-item" data-action="newtab" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="1"/><path d="M10 7v6M7 10h6"/></svg></div><span>New tab</span></div>
     <div class="menu-item" data-action="reopen" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M4 9a6 6 0 1 1 1.8 5.2"/><path d="M4 4.5V9h4.5"/></svg></div><span>Reopen closed tab</span></div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-action="ai-chat" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5 8.4 11.6 2.5 10l5.9-1.6z"/></svg></div><span>Assistant</span></div>
+    <div class="menu-item" data-action="ai-summarize" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h7"/></svg></div><span>Summarize this page</span></div>
+    <div class="menu-item" data-action="ai-explain" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h9M10 15h6"/></svg></div><span>Explain this page</span></div>
     <div class="menu-sep"></div>
     <div class="menu-item" data-action="bookmarks" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M5 3.5h10v13l-5-3-5 3z"/></svg></div><span>Bookmarks</span></div>
     <div class="menu-item" data-action="history" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 1.5"/></svg></div><span>History</span></div>
@@ -321,8 +419,8 @@
     <div class="menu-item" data-action="extensions" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="5" height="5" rx="1"/><rect x="11.5" y="3.5" width="5" height="5" rx="1"/><rect x="3.5" y="11.5" width="5" height="5" rx="1"/><path d="M14 11.5v5M11.5 14h5"/></svg></div><span>Extensions</span></div>
     <div class="menu-item" data-action="privacy" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 3 16 5.5v4.2c0 4-2.5 6.3-6 7.3-3.5-1-6-3.3-6-7.3V5.5z"/><path d="M7.5 10l1.8 1.8 3.2-3.4"/></svg></div><span>Privacy &amp; data</span></div>
     <div class="menu-sep"></div>
-    <div class="menu-item" data-action="copyurl" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-7A1.5 1.5 0 0 0 3 5.5v7A1.5 1.5 0 0 0 4.5 14H7"/></svg></div><span>Copy page address</span></div>
-    <div class="menu-item" data-action="screenshot" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="3.5" y="5" width="13" height="10" rx="1.5"/><circle cx="10" cy="10" r="2.5"/></svg></div><span>Take screenshot</span></div>
+    <div class="menu-item" data-action="copyurl" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="1"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-7A1.5 1.5 0 0 0 3 5.5v7A1.5 1.5 0 0 0 4.5 14H7"/></svg></div><span>Copy page address</span></div>
+    <div class="menu-item" data-action="screenshot" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="3.5" y="5" width="13" height="10" rx="1"/><circle cx="10" cy="10" r="2.5"/></svg></div><span>Take screenshot</span></div>
     <div class="menu-item" data-action="reader" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 5.5C8.5 4.5 6.5 4.3 4 4.5v10c2.5-.2 4.5 0 6 1 1.5-1 3.5-1.2 6-1v-10c-2.5-.2-4.5 0-6 1z"/><path d="M10 5.5v10"/></svg></div><span>Reader mode</span></div>
     <div class="menu-item" data-action="translate" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M3.5 10h13M10 3.5c2 2 2 11 0 13M10 3.5c-2 2-2 11 0 13"/></svg></div><span>Translate page</span></div>
     <div class="menu-item" data-action="import-bm" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5M4 16h12"/></svg></div><span>Import bookmarks</span></div>
