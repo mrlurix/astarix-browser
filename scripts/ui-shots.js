@@ -114,6 +114,15 @@ async function main() {
   await sleep(1200);
   for (let i = 0; i < 3; i++) { await evaluate(cdp, `Astarix.state.createTab(); Astarix.state.navigate(${JSON.stringify(base + '?tab=' + i)}, Astarix.state.store.get().activeTabId)`); await sleep(250); }
   await shot(cdp, 'dark-tabs-article');
+  await evaluate(cdp, `window.electronAPI.aiConfigure({enabled:true,providerId:'openai-compatible',displayName:'Mock Provider',endpoint:'https://api.example.test/v1',model:'mock-model',temperature:0.2,maxTokens:512,timeoutMs:10000,allowLocal:false})`);
+  await evaluate(cdp, `(async()=>{if(!window.Astarix.aiPanel){await new Promise(r=>{const s=document.createElement('script');s.src='core/ai-panel.js';s.onload=r;document.head.appendChild(s);});}Astarix.aiPanel.open('ask');})()`);
+  await sleep(400); await shot(cdp, 'dark-ai-open-panel');
+  await evaluate(cdp, `(()=>{const t=document.getElementById('ai-transcript');t.textContent='';const a=document.createElement('div');a.className='msg user';a.innerHTML='<div class="msg-head"><span>You</span></div><div class="msg-body"></div>';a.querySelector('.msg-body').textContent='What should I know about this page?';const b=document.createElement('div');b.className='msg assistant';b.innerHTML='<div class="msg-head"><span>Astarix</span></div><div class="msg-body"></div>';b.querySelector('.msg-body').textContent='The page argues that desktop tools should keep the document in focus and make every control predictable. It uses a restrained layout so alignment and contrast can be judged honestly.';t.appendChild(a);t.appendChild(b);})()`);
+  await sleep(250); await shot(cdp, 'dark-ai-conversation');
+  await evaluate(cdp, `document.getElementById('ai-context-toggle').checked=true;document.getElementById('ai-consent').classList.remove('hidden');document.getElementById('ai-consent-provider').textContent='Mock Provider';document.getElementById('ai-consent-host').textContent='api.example.test'`);
+  await sleep(200); await shot(cdp, 'dark-ai-consent-dialog');
+  await evaluate(cdp, `document.getElementById('ai-consent').classList.add('hidden');Astarix.aiPanel.close();Astarix.panels.openPanel('settings');document.querySelector('#settings-nav button[data-target="settings-ai"]').click()`);
+  await sleep(400); await shot(cdp, 'dark-ai-settings');
   await evaluate(cdp, `Astarix.panels.openPanel('settings')`); await sleep(350); await shot(cdp, 'dark-settings');
   await evaluate(cdp, `Astarix.panels.openPanel('downloads')`); await sleep(350); await shot(cdp, 'dark-downloads');
   await evaluate(cdp, `Astarix.panels.openPanel('bookmarks')`); await sleep(350); await shot(cdp, 'dark-bookmarks');
@@ -127,6 +136,9 @@ async function main() {
   if (reader && reader.active) await evaluate(cdp, `Astarix.dom.webview.executeJavaScript('window.__astarixReader && window.__astarixReader.exit()')`);
   await evaluate(cdp, `Astarix.state.updateSettings({theme:'light'})`); await sleep(500);
   await shot(cdp, 'light-tabs-article');
+  await evaluate(cdp, `Astarix.aiPanel.open('ask')`); await sleep(350); await shot(cdp, 'light-ai-open-panel');
+  await evaluate(cdp, `Astarix.aiPanel.close();Astarix.panels.openPanel('settings');document.querySelector('#settings-nav button[data-target="settings-ai"]').click()`);
+  await sleep(400); await shot(cdp, 'light-ai-settings');
   await evaluate(cdp, `Astarix.panels.openPanel('settings')`); await sleep(350); await shot(cdp, 'light-settings');
   await evaluate(cdp, `Astarix.panels.closePanel(); Astarix.state.closeOtherTabs(Astarix.state.store.get().tabs[0].id); Astarix.state.closeTab(Astarix.state.store.get().activeTabId)`);
   await sleep(500); await shot(cdp, 'light-empty-state');

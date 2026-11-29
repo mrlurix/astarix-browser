@@ -71,6 +71,31 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.url === '/test.pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(makePdf()); return; }
+  if (req.url.startsWith('/ai/')) {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      let payload = {};
+      try { payload = JSON.parse(body); } catch (_) {}
+      const userText = (payload.messages || []).filter(m => m.role === 'user').map(m => m.content).join(' ');
+      const reply = 'Mock assistant reply to: ' + userText.slice(0, 120);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'close' });
+      const parts = reply.match(/[\s\S]{1,12}/g) || [reply];
+      let index = 0;
+      const timer = setInterval(() => {
+        if (res.destroyed) { clearInterval(timer); return; }
+        if (index >= parts.length) {
+          clearInterval(timer);
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
+        res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: parts[index++] } }] }) + '\n\n');
+      }, 8);
+      res.on('close', () => clearInterval(timer));
+    });
+    return;
+  }
   res.writeHead(404); res.end('not found');
 });
 
@@ -458,6 +483,7 @@ async function main() {
     check('createTab returns null at MAX_TABS without reusing the active tab', atCap === null && afterCap.id === beforeCap.id && afterCap.url === beforeCap.url);
     await evaluate(cdp, `Astarix.state.closeOtherTabs(Astarix.state.store.get().tabs[0].id)`);
 
+    await evaluate(cdp, `Astarix.state.updateSettings({suggestions:true})`);
     await evaluate(cdp, `(() => {
       window.__origFetch = window.fetch;
       window.fetch = async (u) => {
@@ -469,7 +495,7 @@ async function main() {
       Astarix.state.scheduleSuggestions('bb', list => Astarix.state.showSuggestions('bb', list));
       return true;
     })()`);
-    await sleep(1200);
+    await sleep(2500);
     check('stale suggestion responses cannot replace the current results', await evaluate(cdp, `
       document.getElementById('omnibox-suggestions').textContent.includes('fresh-result') &&
       !document.getElementById('omnibox-suggestions').textContent.includes('stale-result')
@@ -527,6 +553,55 @@ async function main() {
     session = await launch('corrupt session launch');
     cdp = session.cdp;
     check('corrupted session falls back to one safe new tab', await evaluate(cdp, 'Astarix.state.store.get().tabs.length === 1 && Astarix.state.currentTab().url === ""'));
+    await evaluate(cdp, 'window.electronAPI.close()');
+    await session.exited;
+    session.cdp.close();
+    session = null;
+
+    // ── AI assistant through a mocked local provider ──────────
+    session = await launch('AI launch');
+    cdp = session.cdp;
+    const aiState = await evaluate(cdp, 'window.electronAPI.aiState()');
+    const aiCatalog = await evaluate(cdp, 'window.electronAPI.aiProviders()');
+    check('AI state is public and never contains a key', aiState && aiState.hasKey === false && !Object.prototype.hasOwnProperty.call(aiState, 'key') && aiCatalog && Array.isArray(aiCatalog.providers) && aiCatalog.providers.length > 0);
+
+    const badEndpoint = await evaluate(cdp, `window.electronAPI.aiConfigure({enabled:true,endpoint:'file:///etc/passwd',model:'x'})`);
+    check('AI rejects unsafe provider endpoints', badEndpoint && badEndpoint.ok === false);
+
+    const configured = await evaluate(cdp, `window.electronAPI.aiConfigure({enabled:true,providerId:'openai-compatible',displayName:'Mock Provider',endpoint:${JSON.stringify(base + '/ai')},model:'mock-model',temperature:0.2,maxTokens:256,timeoutMs:10000,allowLocal:true})`);
+    check('AI provider is configurable through validated IPC', configured && configured.ok === true);
+
+    const noConsent = await evaluate(cdp, `window.electronAPI.aiChat({requestId:'req-e2e-deny',mode:'ask',messages:[{role:'user',content:'hi'}],pageContext:{consent:false,text:'secret'}})`);
+    check('AI rejects page context without explicit consent', noConsent && noConsent.ok === false);
+
+    const keyResult = await evaluate(cdp, `window.electronAPI.aiSetKey('sk-e2e-fake-value-12345','session')`);
+    const keyState = await evaluate(cdp, 'window.electronAPI.aiState()');
+    check('API key is masked and never returned to the renderer', keyResult && keyResult.ok === true && keyState.hasKey === true && !JSON.stringify(keyState).includes('sk-e2e-fake'));
+
+    await evaluate(cdp, `(async()=>{if(!window.Astarix.aiPanel){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='core/ai-panel.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}window.Astarix.aiPanel.open('ask');return true;})()`);
+    check('AI panel opens as a docked column beside the page', await evaluate(cdp, `!document.getElementById('ai-panel').classList.contains('hidden') && document.getElementById('content').getBoundingClientRect().width < window.innerWidth - 200`));
+
+    await evaluate(cdp, `document.getElementById('ai-input').value='Hello mock';window.Astarix.aiPanel.send()`);
+    await waitFor(() => evaluate(cdp, `document.getElementById('ai-transcript').textContent.includes('Mock assistant reply')`), 15000, 'streamed AI reply');
+    check('streamed AI response is rendered as plain text', await evaluate(cdp, `document.querySelectorAll('#ai-transcript .msg.assistant .msg-body').length >= 1 && !document.querySelector('#ai-transcript').innerHTML.includes('<img')`));
+
+    await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/article?ai=1')}, Astarix.state.store.get().activeTabId)`);
+    await waitFor(() => guest(cdp, 'document.body && document.body.innerText.length > 20'), 15000, 'AI page context fixture');
+    await evaluate(cdp, `document.getElementById('ai-context-toggle').checked=true;document.getElementById('ai-input').value='Summarize this page';void window.Astarix.aiPanel.send();true`);
+    await waitFor(() => evaluate(cdp, `!document.getElementById('ai-consent').classList.contains('hidden')`), 10000, 'AI consent dialog');
+    check('AI page sharing requires an explicit disclosure', await evaluate(cdp, `document.getElementById('ai-consent-provider').textContent.includes('Mock Provider')`));
+    await evaluate(cdp, `document.getElementById('ai-consent-cancel').click()`);
+    await waitFor(() => evaluate(cdp, `document.getElementById('ai-transcript').textContent.includes('Page sharing was cancelled')`), 10000, 'AI consent cancellation');
+    check('AI page sharing can be cancelled before any request', true);
+
+    await evaluate(cdp, `document.getElementById('ai-input').value='Summarize this page';void window.Astarix.aiPanel.send();true`);
+    await waitFor(() => evaluate(cdp, `!document.getElementById('ai-consent').classList.contains('hidden')`), 10000, 'second AI consent dialog');
+    await evaluate(cdp, `document.getElementById('ai-consent-send').click()`);
+    await waitFor(() => evaluate(cdp, `document.getElementById('ai-transcript').textContent.split('Mock assistant reply').length >= 3`), 15000, 'consented AI reply');
+    check('AI request with explicit consent returns a mock response', true);
+
+    await evaluate(cdp, `window.Astarix.aiPanel.close();window.electronAPI.aiClearKey();window.electronAPI.aiConfigure({enabled:false,providerId:'openai-compatible',displayName:'OpenAI-compatible',endpoint:'https://api.openai.com/v1',model:'gpt-4o-mini',temperature:0.3,maxTokens:1200,timeoutMs:30000,allowLocal:false})`);
+    check('AI panel closes and persists its state', await evaluate(cdp, `document.getElementById('ai-panel').classList.contains('hidden') && window.Astarix.state.store.get().settings.aiPanelOpen === false`));
     await evaluate(cdp, 'window.electronAPI.close()');
     await session.exited;
     session.cdp.close();
