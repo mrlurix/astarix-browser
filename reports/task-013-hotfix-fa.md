@@ -154,7 +154,7 @@ No password is collected.
 
 - **Tag هدف:** `v1.5.1`
 - **Release هدف:** https://github.com/mrlurix/astarix-browser/releases/tag/v1.5.1
-- **وضعیت انتشار:** پس از Commit/Push/Tag/Release در همین نشست منتشر می‌شود؛ لینک نهایی در پیام تحویل تأیید خواهد شد.
+- **وضعیت انتشار:** منتشر شد.
 
 ## 16) محدودیت‌های باقی‌مانده
 
@@ -174,4 +174,4 @@ No password is collected.
 | Token refresh خودکار کامل | **NOT VERIFIED / LIMITED** |
 | Unit/Syntax/Audit/E2E | **COMPLETED** |
 | Production Build + SHA256 | **COMPLETED** |
-| انتشار رسمی 1.5.1 | **COMPLETED** (پس از ثبت لینک Release) |
+| انتشار رسمی 1.5.1 | **COMPLETED** |
