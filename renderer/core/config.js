@@ -94,6 +94,23 @@ function isValidHttpUrl(u) {
   }
 }
 
+function isSafeFavicon(value) {
+  if (typeof value !== 'string' || !value || value.length > 2048 || /[\x00-\x1f\x7f]/.test(value)) return false;
+  if (/^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i.test(value)) {
+    return value.length <= 32 * 1024;
+  }
+  try {
+    const u = new URL(value);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !!u.hostname;
+  } catch (_) {
+    return false;
+  }
+}
+
+function sanitizeFavicon(value) {
+  return isSafeFavicon(value) ? String(value).trim() : '';
+}
+
 function hostnameOf(u) {
   if (!isValidHttpUrl(u)) return '';
   try { return new URL(u).hostname.toLowerCase().replace(/\.$/, ''); } catch (_) { return ''; }
@@ -205,6 +222,6 @@ window.Astarix.config = {
   safeParseJSON, escapeHtml,
   SEARCH_ENGINES, ENGINE_KEYS, ACCENTS, ACCENT_KEYS,
   LIMITS, DEFAULT_SETTINGS, DEFAULT_SHORTCUTS,
-  isValidHttpUrl, sanitizeSettings, readStoredArray, writeStored, hasEngine,
+  isValidHttpUrl, isSafeFavicon, sanitizeFavicon, sanitizeSettings, readStoredArray, writeStored, hasEngine,
   normalizeInput, buildUrl, hostnameOf, upgradeToHttps,
 };

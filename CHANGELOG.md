@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.5.0 — 2026-12-01
 
 ### Added
 
@@ -12,6 +12,11 @@
 - Multiple custom AI providers with add, edit, duplicate, enable, disable, default, activate and delete controls.
 - Provider presets, custom headers, organization ID, API version and a transparent custom adapter protocol.
 - Manual model entry, API model discovery, model selection and a connection tester with distinct result codes.
+- Bookmark Manager: edit title/URL, folder create/rename/safe delete, move between folders, drag & drop reordering, search, favicon display, context menu and persistent storage.
+- Recent Pages A1 behavior: left click opens in active tab, middle/Ctrl+click opens in new tab.
+- Real GitHub update flow: release check with asset metadata, download progress/cancel, SHA-256 verification, Authenticode status check, verified install with restart, backup and rollback script.
+- Account settings section with official Google OAuth PKCE sign-in/sign-out (no password collection, not Chrome Sync) and encrypted token storage when OS secure storage is available.
+- WebAuthn/passkey permission support for HTTP(S) origins in Electron.
 
 ### Changed
 
@@ -29,12 +34,13 @@
 - All AI IPC uses sender validation, capped payloads and strict schemas.
 - Each provider has an isolated encrypted credential slot; custom headers cannot override authentication, host, framing or content type, and no provider body text is forwarded in test results.
 - Switching providers mid-conversation leaves other providers' settings and keys untouched.
+- Update files are never executed without SHA-256 verification; invalid Authenticode signatures are rejected. Missing signatures are reported.
 
 ### Testing
 
-- Added 16 unit tests for provider registration, validation, credentials, consent, timeouts, cancellation and streaming.
+- Added unit tests for provider registration, validation, credentials, consent, timeouts, cancellation and streaming.
 - Expanded Electron integration coverage with a mocked local provider, including masked keys, unsafe endpoint rejection, consent acceptance and cancellation, and streamed plain-text responses.
-- Added visual QA screenshots at three viewport sizes in both themes, including provider list, add and edit forms, model management and connection results. See `docs/ai-providers.md` for setup and privacy details.
+- Added bookmark manager unit tests and Phase 12 favicon/menu tests.
 
 ## v1.4.0 — 2026-11-28
 

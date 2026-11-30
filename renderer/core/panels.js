@@ -58,15 +58,32 @@ window.Astarix = window.Astarix || {};
     const show = dom.hamburger.classList.contains('hidden');
     dom.hamburger.classList.toggle('hidden', !show);
     dom.menuOverlay.classList.toggle('hidden', !show);
+    if (dom.menuBtn) dom.menuBtn.setAttribute('aria-expanded', show ? 'true' : 'false');
+    if (show) {
+      const first = dom.hamburger.querySelector('[role="menuitem"], .menu-zoom-btn');
+      if (first) first.focus();
+    } else if (dom.menuBtn) {
+      dom.menuBtn.focus();
+    }
   }
 
   function closeMenu() {
+    const wasOpen = !dom.hamburger.classList.contains('hidden');
     dom.hamburger.classList.add('hidden');
     dom.menuOverlay.classList.add('hidden');
+    if (dom.menuBtn) dom.menuBtn.setAttribute('aria-expanded', 'false');
+    if (wasOpen && dom.menuBtn) dom.menuBtn.focus();
   }
 
   function applyZoom() {
-    try { dom.webview.setZoomFactor(A.state.store.get().zoom); } catch (_) {}
+    const zoom = A.state.store.get().zoom;
+    try { dom.webview.setZoomFactor(zoom); } catch (_) {}
+    const zoomBtn = document.querySelector('#hamburger-menu [data-action="zoom-reset"]');
+    if (zoomBtn) {
+      const pct = Math.round((Number(zoom) || 1) * 100) + '%';
+      zoomBtn.textContent = pct;
+      zoomBtn.setAttribute('aria-label', 'Reset zoom to ' + pct);
+    }
   }
 
   A.panels = { openPanel, closePanel, toggleMenu, closeMenu, applyZoom, releasePanelContents };

@@ -45,7 +45,7 @@
           <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5 8.4 11.6 2.5 10l5.9-1.6z"/></svg>
           <span>Ask</span>
         </button>
-        <button class="nav-btn" id="menu-btn" title="Browser menu" aria-label="Browser menu" aria-haspopup="menu"><svg viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="10" cy="15.5" r="1.2"/></svg></button>
+        <button class="nav-btn" id="menu-btn" title="Browser menu" aria-label="Browser menu" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="10" cy="15.5" r="1.2"/></svg></button>
       </div>
     </div>
 
@@ -144,6 +144,10 @@
 
     <div id="bookmarks-panel" class="side-panel hidden">
       <div class="panel-header"><span class="micro">LIBRARY</span><span class="panel-title">Bookmarks</span><button class="panel-close" id="bookmarks-close" aria-label="Close bookmarks">×</button></div>
+      <div class="panel-toolbar">
+        <input id="bm-search" class="panel-input" type="search" placeholder="Search bookmarks..." aria-label="Search bookmarks">
+        <button class="panel-btn panel-btn-small" id="bm-add-folder" type="button">New folder</button>
+      </div>
       <div class="panel-body" id="bookmarks-list"><div class="panel-empty">No bookmarks yet</div></div>
       <div class="panel-footer"><button class="panel-btn" id="bookmarks-clear">Clear all bookmarks</button></div>
     </div>
@@ -158,7 +162,7 @@
             <button class="ext-store-btn" id="store-install-btn">Install</button>
             <button class="ext-store-btn ghost" id="store-file-btn" title="Install a .crx file from your computer">From .crx file</button>
           </div>
-          <div class="ext-store-note" id="store-status">Extensions are screened before they run. Broad site access and powerful permissions are blocked.</div>
+          <div class="ext-store-note" id="store-status">Extensions are screened before they run. Permissions are shown and require confirmation. Direct Chrome Web Store download may be blocked by Google/network; use a trusted .crx file or unpacked folder when needed. Electron extension support differs from Chrome; some Manifest V3/service-worker extensions may be limited.</div>
         </div>
         <div id="extensions-list"><div class="panel-empty">No extensions loaded</div></div>
       </div>
@@ -170,7 +174,7 @@
       <div class="panel-body">
         <img class="about-logo" src="logo.png" alt="Astarix" width="44" height="44">
         <div class="about-name">Astarix</div>
-        <div class="about-ver">Version 1.4.0</div>
+        <div class="about-ver">Version 1.5.0</div>
         <div class="about-detail"><span class="ad-label">Engine</span><span class="ad-value">Chromium 143</span></div>
         <div class="about-detail"><span class="ad-label">Runtime</span><span class="ad-value">Electron 43</span></div>
         <div class="about-detail"><span class="ad-label">Platform</span><span class="ad-value">Windows x64</span></div>
@@ -178,8 +182,14 @@
           <div class="settings-section-title">Updates</div>
           <div id="update-status">Not checked in this session</div>
           <div id="update-notes" class="update-notes"></div>
-          <button class="panel-btn" id="update-check">Check for updates</button>
-          <button class="panel-btn hidden" id="update-open">Open release page</button>
+          <div id="update-progress" class="setting-note"></div>
+          <div class="setting-actions">
+            <button class="panel-btn" id="update-check">Check for updates</button>
+            <button class="panel-btn hidden" id="update-download">Download update</button>
+            <button class="panel-btn hidden" id="update-cancel">Cancel</button>
+            <button class="panel-btn hidden" id="update-apply">Install &amp; restart</button>
+            <button class="panel-btn hidden" id="update-open">Open release page</button>
+          </div>
         </div>
         <div class="about-update">
           <div class="settings-section-title">Resource usage</div>
@@ -230,6 +240,7 @@
             <button type="button" data-target="settings-downloads"><span class="nav-num">07</span>Downloads</button>
             <button type="button" data-target="settings-language"><span class="nav-num">08</span>Language</button>
             <button type="button" data-target="settings-advanced"><span class="nav-num">09</span>Advanced</button>
+            <button type="button" data-target="settings-account"><span class="nav-num">10</span>Account</button>
           </nav>
           <div class="settings-content" id="settings-content">
             <div class="settings-section" id="settings-appearance">
@@ -470,6 +481,18 @@
               <div class="setting-note">Reset every setting to its default. Bookmarks, history and downloads are not affected.</div>
               <button class="settings-reset" id="set-reset">Reset all settings</button>
             </div>
+
+            <div class="settings-section" id="settings-account">
+              <div class="settings-section-title">Account &amp; Passkeys</div>
+              <div class="setting-note">Sign in is optional. Astarix does not collect or store your Google password. This is not Chrome Sync. OAuth tokens are stored encrypted in the main process when the OS secure storage is available.</div>
+              <div class="setting-row"><span>Account status</span><div id="account-status" class="ad-value">Not signed in</div></div>
+              <div class="setting-row"><span>Signed-in email</span><div id="account-email" class="ad-value">—</div></div>
+              <div class="setting-actions">
+                <button class="mini-btn" id="account-sign-in">Sign in with Google</button>
+                <button class="mini-btn" id="account-sign-out">Sign out</button>
+              </div>
+              <div class="setting-note" id="account-note">Passkeys/WebAuthn: supported by Chromium for HTTPS websites when the OS authenticator (including Windows Hello where available) is present. Astarix allows WebAuthn permissions only for HTTP(S) origins.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -490,7 +513,7 @@
     </div>
   </div>
   <div id="hamburger-menu" class="hidden" role="menu" aria-label="Browser menu">
-    <div class="menu-header"><span class="menu-header-title">ASTARIX</span><span class="menu-header-ver">v1.4</span></div>
+    <div class="menu-header"><span class="menu-header-title">ASTARIX</span><span class="menu-header-ver">v1.5</span></div>
     <div class="menu-item" data-action="newtab" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="1"/><path d="M10 7v6M7 10h6"/></svg></div><span>New tab</span></div>
     <div class="menu-item" data-action="reopen" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M4 9a6 6 0 1 1 1.8 5.2"/><path d="M4 4.5V9h4.5"/></svg></div><span>Reopen closed tab</span></div>
     <div class="menu-sep"></div>
@@ -511,9 +534,14 @@
     <div class="menu-item" data-action="import-bm" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5M4 16h12"/></svg></div><span>Import bookmarks</span></div>
     <div class="menu-item" data-action="export-bm" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 12V3M6.5 6.5 10 3l3.5 3.5M4 16h12"/></svg></div><span>Export bookmarks</span></div>
     <div class="menu-sep"></div>
-    <div class="menu-item" data-action="zoom-in" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2 17 17M9 6.5v5M6.5 9h5"/></svg></div><span>Zoom in</span></div>
-    <div class="menu-item" data-action="zoom-out" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2 17 17M6.5 9h5"/></svg></div><span>Zoom out</span></div>
-    <div class="menu-item" data-action="zoom-reset" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5"/><path d="M4 4v3.5h3.5"/></svg></div><span>Reset zoom</span></div>
+    <div class="menu-zoom" role="group" aria-label="Zoom controls">
+      <div class="menu-zoom-label"><div class="mi-icon"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2 17 17"/></svg></div><span>Zoom</span></div>
+      <div class="menu-zoom-controls">
+        <button type="button" class="menu-zoom-btn" data-action="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" class="menu-zoom-btn menu-zoom-value" data-action="zoom-reset" aria-label="Reset zoom to 100%">100%</button>
+        <button type="button" class="menu-zoom-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
     <div class="menu-sep"></div>
     <div class="menu-item" data-action="fullscreen" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg></div><span>Fullscreen</span></div>
     <div class="menu-item" data-action="devtools" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M7.5 6 4 10l3.5 4M12.5 6 16 10l-3.5 4"/></svg></div><span>Developer tools</span></div>
@@ -522,6 +550,20 @@
     <div class="menu-item" data-action="update" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M16 8a6 6 0 0 0-10.5-2.5"/><path d="M4 4v3.5h3.5M4 12a6 6 0 0 0 10.5 2.5"/><path d="M16 16v-3.5h-3.5"/></svg></div><span>Check for updates</span></div>
     <div class="menu-item" data-action="about" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 9v4M10 6.8v.4"/></svg></div><span>About Astarix</span></div>
     <div class="menu-item close-menu" data-action="exit" role="menuitem" tabindex="0"><div class="mi-icon"><svg viewBox="0 0 20 20"><path d="M10 3.5v7M6 5.8a6 6 0 1 0 8 0"/></svg></div><span>Exit</span></div>
+  </div>
+
+  <div id="bookmark-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="bm-modal-title">
+    <div class="dlg">
+      <div class="micro" id="bm-modal-kicker">BOOKMARK</div>
+      <h2 id="bm-modal-title">Edit bookmark</h2>
+      <label class="bm-field"><span>Title</span><input id="bm-edit-title" type="text" maxlength="200"></label>
+      <label class="bm-field"><span>URL</span><input id="bm-edit-url" type="url" maxlength="2000"></label>
+      <label class="bm-field"><span>Folder</span><input id="bm-edit-folder" type="text" maxlength="300" placeholder="Bookmarks bar / Work"></label>
+      <div class="dlg-actions">
+        <button type="button" id="bm-edit-cancel">Cancel</button>
+        <button type="button" id="bm-edit-save" class="primary">Save</button>
+      </div>
+    </div>
   </div>
 
   <!-- Layered architecture: primitives -> store -> config -> dom -> state -> ui -> panels -> app -->

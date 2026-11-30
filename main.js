@@ -7,8 +7,11 @@ const { screenManifest } = require('./lib/extension-guard');
 const sessionStore = require('./lib/session-store');
 const adblock = require('./lib/adblock');
 const updater = require('./lib/updater');
+const { UpdateManager } = require('./lib/update-manager');
+const { AccountManager } = require('./lib/account-manager');
 const bookmarkFormat = require('./lib/bookmarks');
 const validation = require('./lib/validation');
+const aiValidation = require('./lib/ai/ai-validation');
 const { AIStorage } = require('./lib/ai/ai-storage');
 const { AIManager } = require('./lib/ai/ai-manager');
 
@@ -33,6 +36,8 @@ const { canonicalHttpUrl, httpsUrlOf } = validation;
 // renderer only ever sees a public status object with a masked key flag.
 const aiStorage = new AIStorage({ userDataDir: path.join(app.getPath('userData'), 'ai') });
 const aiManager = new AIManager({ storage: aiStorage });
+let accountManager = null;
+const updateManager = new UpdateManager();
 
 let adblockEnabled = true;
 let trustedSites = [];
@@ -314,6 +319,7 @@ function createWindow() {
   };
   mainWindow.on('blur', () => setGuestIdle(true));
   mainWindow.on('focus', () => setGuestIdle(false));
+  mainWindow.on('closed', () => aiManager.clearConsents());
 
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' } });
@@ -488,6 +494,7 @@ app.on('web-contents-created', (_event, contents) => {
     contents.on('destroyed', () => {
       httpOverrides.delete(contents.id);
       upgradeFailures.delete(contents.id);
+      aiManager.clearConsentTab(contents.id);
     });
     // Keyboard focus lives inside the guest, so host document shortcuts do
     // not see these keys. Forward only the documented browser shortcuts.
@@ -534,6 +541,13 @@ app.on('web-contents-created', (_event, contents) => {
   });
   contents.on('did-attach-webview', (_event, guest) => {
     try { guest.setBackgroundThrottling(guest.id !== activeWebContentsId); } catch (_) {}
+    guest.on('page-favicon-updated', (_event, favicons) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const list = Array.isArray(favicons) ? favicons : [];
+      const favicon = list.map(v => validation.sanitizeFavicon(v)).find(Boolean) || '';
+      if (!favicon) return;
+      sendToRenderer('tab-favicon-updated', { webContentsId: guest.id, favicon });
+    });
   });
 });
 
@@ -566,6 +580,7 @@ ipcMain.on('set-active-webview', (event, id) => {
   if (!isTrustedSender(event) || !validation.validWebContentsId(id)) return;
   const guest = findGuestById(id);
   if (!guest) return;
+  if (id !== activeWebContentsId) aiManager.clearConsentTab(activeWebContentsId);
   activeWebContentsId = id;
   applyGuestThrottling();
 });
@@ -587,12 +602,10 @@ function capAiPayload(payload) {
       content: String((message && message.content) || '').slice(0, 12000),
     }));
   }
+  // Page content is never accepted from the renderer. The boolean only lets
+  // validation distinguish a request that still needs a consent token.
   if (capped.pageContext && typeof capped.pageContext === 'object' && !Array.isArray(capped.pageContext)) {
-    capped.pageContext = {
-      consent: capped.pageContext.consent === true,
-      text: String(capped.pageContext.text || '').slice(0, 24000),
-      url: String(capped.pageContext.url || '').slice(0, 2000),
-    };
+    capped.pageContext = { consent: capped.pageContext.consent === true, text: '', url: '' };
   }
   return capped;
 }
@@ -633,11 +646,15 @@ ipcMain.handle('ai-test', async (event) => {
 
 ipcMain.handle('ai-chat', async (event, payload) => {
   if (!isTrustedSender(event)) return aiDenied();
-  return aiManager.chat(capAiPayload(payload), {
+  const request = capAiPayload(payload);
+  // Re-extract the page in main so a content change after approval invalidates
+  // the disclosure. The renderer never supplies page text or URL here.
+  const page = request.consentToken ? await extractActivePage() : { text: '', url: '' };
+  return aiManager.chat(request, {
     onChunk: (chunk) => sendHost('ai-chunk', chunk),
     onDone: (done) => sendHost('ai-done', done),
     onError: (error) => sendHost('ai-error', error),
-  });
+  }, { page: { text: page.text, url: page.url }, tabId: activeWebContentsId });
 });
 
 ipcMain.on('ai-cancel', (event, requestId) => {
@@ -645,12 +662,68 @@ ipcMain.on('ai-cancel', (event, requestId) => {
   aiManager.cancel(String(requestId || '').slice(0, 40));
 });
 
-ipcMain.handle('ai-consent', (event, payload) => {
+function capConsentRequest(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
+  return {
+    requestId: String(payload.requestId || '').slice(0, 40),
+    mode: String(payload.mode || '').slice(0, 40),
+    messages: Array.isArray(payload.messages) ? payload.messages.slice(0, 40).map(message => ({
+      role: String((message && message.role) || '').slice(0, 20),
+      content: String((message && message.content) || '').slice(0, 12000),
+    })) : [],
+  };
+}
+
+const CONSENT_DIALOG_TITLE = 'Share page content with AI provider';
+
+// The renderer may only start this flow. It cannot approve, cannot supply page
+// text or URL, and never sees a token unless the main-process dialog is
+// answered with the affirmative button by the user.
+ipcMain.handle('ai-consent-request', async (event, payload) => {
   if (!isTrustedSender(event)) return aiDenied();
-  const context = payload && typeof payload === 'object' && !Array.isArray(payload)
-    ? { text: String(payload.text || '').slice(0, 24000), url: String(payload.url || '').slice(0, 2000) }
-    : {};
-  return aiManager.issueConsent(context);
+  const request = capConsentRequest(payload);
+  const prepared = aiValidation.validateChatPayload({
+    requestId: request.requestId,
+    mode: request.mode,
+    messages: request.messages,
+    pageContext: { consent: true, text: '', url: '' },
+  });
+  if (!prepared.ok) return { ok: false, error: prepared.error };
+  const page = await extractActivePage();
+  if (!page.text || !String(page.text).trim()) return { ok: false, error: 'No page text was available' };
+  const info = aiManager.activePublicInfo();
+  const context = aiManager.consentContext(
+    request.requestId, request.mode, prepared.value.messages,
+    { text: page.text, url: page.url }, page.tabId,
+  );
+  const begun = aiManager.beginConsent(request.requestId, page.tabId);
+  if (!begun.ok) return begun;
+  let answer;
+  try {
+    answer = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      title: CONSENT_DIALOG_TITLE,
+      message: 'Send this page to ' + displayText(info.displayName, 80) + '?',
+      detail: 'Provider: ' + displayText(info.displayName, 80)
+        + '\nHost: ' + displayText(info.host || 'the configured endpoint', 200)
+        + '\nPage: ' + displayText(aiValidation.stripSensitiveUrl(page.url), 300)
+        + '\n\nPreview:\n' + displayText(page.text.slice(0, 400), 500)
+        + '\n\nFull page text is sent as untrusted data only after you confirm.',
+      buttons: ['Send page content', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+      astarixConsent: true,
+    });
+  } catch (_) {
+    aiManager.cancelConsent(request.requestId);
+    return { ok: false, error: 'Consent dialog could not be shown' };
+  }
+  if (!answer || answer.response !== 0) {
+    aiManager.cancelConsent(request.requestId);
+    return { ok: false, error: 'Page sharing was cancelled' };
+  }
+  return aiManager.approveConsent(context);
 });
 
 ipcMain.handle('ai-clear-history', (event) => {
@@ -806,21 +879,28 @@ ipcMain.handle('copy-ai-text', (event, text) => {
 // supply page content until the user explicitly confirms the disclosure.
 const AI_PAGE_SCRIPT = `(function(){try{var n=document.body.cloneNode(true);var bad=n.querySelectorAll('script,style,noscript,svg,iframe,form,input,textarea,select,button,nav,footer,aside');for(var i=0;i<bad.length;i++){var p=bad[i].parentNode;if(p)p.removeChild(bad[i]);}var t=(n.innerText||n.textContent||'').replace(/\\s+\\n/g,'\\n').replace(/\\n{3,}/g,'\\n\\n');return t.slice(0,24000);}catch(e){return '';}})()`;
 
-ipcMain.handle('ai-extract-page', async (event) => {
-  if (!isTrustedSender(event)) return { text: '', url: '' };
-  const guest = findGuestById(activeWebContentsId);
-  if (!guest || guest.isDestroyed()) return { text: '', url: '' };
+// Page text is always read by the main process from the active guest. The
+// renderer cannot choose which content is disclosed.
+async function extractActivePage() {
+  const tabId = activeWebContentsId;
+  const guest = findGuestById(tabId);
+  if (!guest || guest.isDestroyed()) return { text: '', url: '', tabId };
   const url = guest.getURL();
-  if (!/^https?:\/\//i.test(url)) return { text: '', url: '' };
+  if (!/^https?:\/\//i.test(url)) return { text: '', url: '', tabId };
   try {
     const text = await Promise.race([
       guest.executeJavaScript(AI_PAGE_SCRIPT),
       new Promise(resolve => setTimeout(() => resolve(''), 4000)),
     ]);
-    return { text: String(text || '').slice(0, 24000), url: validation.publicHttpUrl(url) };
+    return { text: String(text || '').slice(0, 24000), url: validation.publicHttpUrl(url), tabId };
   } catch (_) {
-    return { text: '', url: '' };
+    return { text: '', url: '', tabId };
   }
+}
+
+ipcMain.handle('ai-extract-page', async (event) => {
+  if (!isTrustedSender(event)) return { text: '', url: '' };
+  return extractActivePage();
 });
 
 ipcMain.handle('get-session', (event) => {
@@ -983,15 +1063,33 @@ ipcMain.handle('write-bookmark-file', async (event, text) => {
 ipcMain.handle('check-update', async (event) => {
   if (!isTrustedSender(event)) return { error: 'Not allowed' };
   try {
-    const info = await updater.check();
-    if (!info.ok) return info;
-    return Object.assign({}, info, {
-      current: app.getVersion(),
-      updateAvailable: updater.isNewer(app.getVersion(), info.tag),
-    });
+    return await updateManager.check();
   } catch (err) {
     return { error: err.message || 'Could not check for updates' };
   }
+});
+
+ipcMain.handle('update-download', async (event, info) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  try {
+    const result = await updateManager.download(info, (p) => {
+      if (!event.sender.isDestroyed()) event.sender.send('update-download-progress', p);
+    });
+    return result;
+  } catch (err) {
+    return { error: err.message || 'Update download failed' };
+  }
+});
+
+ipcMain.handle('update-cancel', async (event) => {
+  if (!isTrustedSender(event)) return { ok: false };
+  return { ok: updateManager.cancel() };
+});
+
+ipcMain.handle('update-apply', async (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  try { return await updateManager.apply(); }
+  catch (err) { return { error: err.message || 'Could not apply update' }; }
 });
 
 ipcMain.handle('open-release', async (event, value) => {
@@ -1004,6 +1102,25 @@ ipcMain.handle('open-release', async (event, value) => {
   } catch (_) {
     return { ok: false, error: 'Could not open the release page' };
   }
+});
+
+ipcMain.handle('account-state', async (event) => {
+  if (!isTrustedSender(event)) return { signedIn: false, error: 'Not allowed' };
+  return accountManager ? accountManager.publicState() : { signedIn: false, provider: '', profile: null };
+});
+
+ipcMain.handle('account-sign-in-google', async (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  if (!accountManager) return { error: 'Account manager unavailable' };
+  try { return await accountManager.signInGoogle(); }
+  catch (err) { return { error: err.message || 'Sign-in failed' }; }
+});
+
+ipcMain.handle('account-sign-out', async (event) => {
+  if (!isTrustedSender(event)) return { error: 'Not allowed' };
+  if (!accountManager) return { error: 'Account manager unavailable' };
+  try { return await accountManager.signOut(); }
+  catch (err) { return { error: err.message || 'Sign-out failed' }; }
 });
 
 ipcMain.handle('performance-metrics', (event) => {
@@ -1162,6 +1279,10 @@ function displayText(value, max) {
 async function askInstallConsent(consent) {
   if (!consent) return true;
   const lines = [];
+  if (consent.mv3) {
+    lines.push('This extension uses Manifest V3. Electron support may be limited for some MV3/service-worker extensions.');
+    lines.push('');
+  }
   if (consent.hosts && consent.hosts.length) {
     const hosts = (consent.hosts || []).map(h => displayText(h, 80));
     lines.push('It asks to work on EVERY website (' + hosts.join(', ') + ').');
@@ -1390,6 +1511,7 @@ ipcMain.handle('store-list', (event) => {
 });
 
 app.whenReady().then(() => {
+  accountManager = new AccountManager(app.getPath('userData'));
   sessionSnapshot = sessionStore.loadSession(sessionFile());
   const loadedRules = adblock.loadRules(adblockCacheFile());
   adblockRules = loadedRules.rules;
@@ -1406,10 +1528,26 @@ app.whenReady().then(() => {
     'mediaKeySystem',
     'idle-detection',
   ]);
-  const isAllowed = (permission) => ALLOWED_PERMISSIONS.has(permission);
+  const CONDITIONAL_PERMISSIONS = new Set([
+    'publickey-credentials-get',
+    'publickey-credentials-create',
+  ]);
+  const isAllowed = (permission, requestingUrl) => {
+    if (ALLOWED_PERMISSIONS.has(permission)) return true;
+    if (CONDITIONAL_PERMISSIONS.has(permission)) {
+      try {
+        const u = new URL(String(requestingUrl || ''));
+        return u.protocol === 'https:' || u.protocol === 'http:';
+      } catch (_) { return false; }
+    }
+    return false;
+  };
 
-  session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(isAllowed(permission)));
-  session.defaultSession.setPermissionCheckHandler((wc, permission) => isAllowed(permission));
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const url = details && details.requestingUrl ? details.requestingUrl : (wc && !wc.isDestroyed() ? wc.getURL() : '');
+    callback(isAllowed(permission, url));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => isAllowed(permission, requestingOrigin));
 
   session.defaultSession.on('will-download', async (e, item) => {
     let savePath = null;

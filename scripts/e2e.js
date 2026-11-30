@@ -386,7 +386,7 @@ async function main() {
     await waitFor(() => guest(cdp, 'document.title === "Reader Test Article"'), 15000, 'bookmark star page');
     await evaluate(cdp, `Astarix.state.addBookmark(Astarix.state.currentTab().url, 'Star Test')`);
     check('bookmark star reflects current page', await evaluate(cdp, 'Astarix.dom.bookmarkBtn.classList.contains("bookmarked")'));
-    await evaluate(cdp, `document.getElementById('bookmarks-clear').click()`);
+    await evaluate(cdp, `(() => { const orig = window.confirm; window.confirm = () => true; document.getElementById('bookmarks-clear').click(); window.confirm = orig; return true; })()`);
     check('bookmark star resyncs after clear all', await evaluate(cdp, '!Astarix.dom.bookmarkBtn.classList.contains("bookmarked")'));
 
     await evaluate(cdp, `document.querySelector('[data-action="screenshot"]').click()`);
@@ -454,12 +454,23 @@ async function main() {
     check('new tab in keep-alive mode clears the previous active webview', await evaluate(cdp, 'Astarix.activeWebview === null && Astarix.dom.ntp.classList.contains("active")'));
     await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/article?pool=newtab')}, Astarix.state.store.get().activeTabId)`);
     await waitFor(() => guest(cdp, 'document.title === "Reader Test Article"'), 15000, 'new pooled tab navigation');
-    check('new tab navigation targets its own pooled webview', await evaluate(cdp, `
-      Astarix.state.currentTab().url.includes('pool=newtab') &&
-      !!Astarix.activeWebview &&
-      Astarix.activeWebview.getURL().includes('pool=newtab') &&
-      Astarix.dom.baseWebview.getURL() === 'about:blank'
-    `));
+    const pooledNavState = await evaluate(cdp, `(() => {
+      const active = Astarix.activeWebview;
+      let activeUrl = '';
+      let baseUrl = '';
+      try { activeUrl = active && active.getURL ? String(active.getURL() || '') : ''; } catch (_) {}
+      try { baseUrl = Astarix.dom.baseWebview && Astarix.dom.baseWebview.getURL ? String(Astarix.dom.baseWebview.getURL() || '') : ''; } catch (_) {}
+      return {
+        currentUrl: String((Astarix.state.currentTab() && Astarix.state.currentTab().url) || ''),
+        hasActive: !!active,
+        activeUrl,
+        baseUrl,
+      };
+    })()`);
+    check('new tab navigation updates current tab URL to pooled target', pooledNavState.currentUrl.includes('pool=newtab'));
+    check('new tab navigation selects a pooled active webview', pooledNavState.hasActive === true);
+    check('new tab navigation loads the pooled target in the active webview', pooledNavState.activeUrl.includes('pool=newtab'));
+    check('new tab navigation parks the base webview on about:blank', pooledNavState.baseUrl === 'about:blank');
     for (let i = 0; i < 5; i++) {
       await evaluate(cdp, 'Astarix.state.createTab()');
       await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/article?pool=' + i)}, Astarix.state.store.get().activeTabId)`);
@@ -594,20 +605,41 @@ async function main() {
     await waitFor(() => evaluate(cdp, `document.getElementById('ai-transcript').textContent.includes('Mock assistant reply')`), 15000, 'streamed AI reply');
     check('streamed AI response is rendered as plain text', await evaluate(cdp, `document.querySelectorAll('#ai-transcript .msg.assistant .msg-body').length >= 1 && !document.querySelector('#ai-transcript').innerHTML.includes('<img')`));
 
+    check('the renderer-owned consent API is removed', await evaluate(cdp, `typeof window.electronAPI.aiConsent === 'undefined' && typeof window.electronAPI.aiConsentRequest === 'function'`));
+
+    const consentLog = () => { try { return fs.readFileSync(path.join(outputDir, 'consent-dialogs.log'), 'utf8'); } catch (_) { return ''; } };
+    const setConsent = decision => fs.writeFileSync(path.join(outputDir, 'consent-decision.json'), JSON.stringify(decision));
+
     await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/article?ai=1')}, Astarix.state.store.get().activeTabId)`);
     await waitFor(() => guest(cdp, 'document.body && document.body.innerText.length > 20'), 15000, 'AI page context fixture');
+    setConsent('cancel');
     await evaluate(cdp, `document.getElementById('ai-context-toggle').checked=true;document.getElementById('ai-input').value='Summarize this page';void window.Astarix.aiPanel.send();true`);
-    await waitFor(() => evaluate(cdp, `!document.getElementById('ai-consent').classList.contains('hidden')`), 10000, 'AI consent dialog');
-    check('AI page sharing requires an explicit disclosure', await evaluate(cdp, `document.getElementById('ai-consent-provider').textContent.includes('Mock Provider')`));
-    await evaluate(cdp, `document.getElementById('ai-consent-cancel').click()`);
+    await waitFor(() => consentLog().length > 0, 10000, 'main-process consent dialog');
+    check('AI page sharing requires a main-process disclosure dialog', consentLog().includes('Mock Provider') && consentLog().includes('A Genuine Test Article'));
     await waitFor(() => evaluate(cdp, `document.getElementById('ai-transcript').textContent.includes('Page sharing was cancelled')`), 10000, 'AI consent cancellation');
     check('AI page sharing can be cancelled before any request', true);
 
+    const forged = await evaluate(cdp, `window.electronAPI.aiConsentRequest({requestId:'req-e2e-forged',mode:'ask',messages:[{role:'user',content:'hi'}]})`);
+    check('a renderer cannot forge consent without dialog approval', forged && forged.ok === false && !forged.token);
+
+    setConsent('approve');
+    const dialogsBefore = consentLog().length;
     await evaluate(cdp, `document.getElementById('ai-input').value='Summarize this page';void window.Astarix.aiPanel.send();true`);
-    await waitFor(() => evaluate(cdp, `!document.getElementById('ai-consent').classList.contains('hidden')`), 10000, 'second AI consent dialog');
-    await evaluate(cdp, `document.getElementById('ai-consent-send').click()`);
     await waitFor(() => evaluate(cdp, `document.getElementById('ai-transcript').textContent.split('Mock assistant reply').length >= 3`), 15000, 'consented AI reply');
-    check('AI request with explicit consent returns a mock response', true);
+    check('AI request with explicit consent returns a mock response', consentLog().length > dialogsBefore);
+
+    const grant = await evaluate(cdp, `(async()=>{const r=await window.electronAPI.aiConsentRequest({requestId:'req-e2e-replay',mode:'ask',messages:[{role:'user',content:'replay check'}]});return r;})()`);
+    check('an approved dialog returns a single-use token', grant && grant.ok === true && typeof grant.token === 'string' && grant.token.length === 48);
+    const replayPayload = { requestId: 'req-e2e-replay', mode: 'ask', messages: [{ role: 'user', content: 'replay check' }], consentToken: grant.token };
+    const firstUse = await evaluate(cdp, `window.electronAPI.aiChat(${JSON.stringify(replayPayload)})`);
+    const secondUse = await evaluate(cdp, `window.electronAPI.aiChat(${JSON.stringify(replayPayload)})`);
+    check('a consent token cannot be replayed', firstUse && firstUse.ok === true && secondUse && secondUse.ok === false);
+
+    const changedGrant = await evaluate(cdp, `(async()=>{const r=await window.electronAPI.aiConsentRequest({requestId:'req-e2e-change',mode:'ask',messages:[{role:'user',content:'change check'}]});return r;})()`);
+    await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/find')}, Astarix.state.store.get().activeTabId)`);
+    await waitFor(() => guest(cdp, 'document.title === "Find Test"'), 15000, 'changed page fixture');
+    const changed = await evaluate(cdp, `window.electronAPI.aiChat(${JSON.stringify({ requestId: 'req-e2e-change', mode: 'ask', messages: [{ role: 'user', content: 'change check' }], consentToken: changedGrant.token })})`);
+    check('changing the page after approval invalidates consent', changed && changed.ok === false);
 
     await evaluate(cdp, `window.Astarix.aiPanel.close();window.electronAPI.aiClearKey();window.electronAPI.aiConfigure({enabled:false,providerId:'openai-compatible',displayName:'OpenAI-compatible',endpoint:'https://api.openai.com/v1',model:'gpt-4o-mini',temperature:0.3,maxTokens:1200,timeoutMs:30000,allowLocal:false})`);
     check('AI panel closes and persists its state', await evaluate(cdp, `document.getElementById('ai-panel').classList.contains('hidden') && window.Astarix.state.store.get().settings.aiPanelOpen === false`));

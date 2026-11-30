@@ -126,7 +126,7 @@
         dom.omnibox.value = event.url;
         state.updateBookmarkBtn(event.url);
       }
-      state.addHistory(event.url, tab && tab.title);
+      state.addHistory(event.url, tab && tab.title, tab && tab.favicon);
     });
 
     el.addEventListener('did-navigate-in-page', event => {
@@ -363,11 +363,16 @@
   document.getElementById('history-clear').addEventListener('click', () => { state.clearHistory('all'); ui.renderHistory(); });
   document.getElementById('downloads-clear').addEventListener('click', () => { state.clearDownloads(); ui.renderDownloads(); });
   document.getElementById('bookmarks-clear').addEventListener('click', () => {
+    const count = state.store.get().bookmarks.length;
+    if (!count) { ui.toast('No bookmarks to clear'); return; }
+    if (!window.confirm(`Clear all ${count} bookmarks?\n\nThis action cannot be undone.`)) return;
     state.store.set({ bookmarks: [] });
+    try { localStorage.removeItem('astarix-bookmark-folders-v1'); } catch (_) {}
     state.persistBookmarks();
     ui.renderBookmarks();
     ui.renderBookmarksBar();
     ui.renderNtpShortcuts();
+    ui.toast('All bookmarks cleared');
   });
 
   document.getElementById('ext-load-btn').addEventListener('click', async () => {
@@ -477,6 +482,40 @@
     finally { if (button) button.disabled = false; }
   });
 
+  async function refreshAccountState() {
+    const status = document.getElementById('account-status');
+    const email = document.getElementById('account-email');
+    const note = document.getElementById('account-note');
+    if (!window.electronAPI?.accountState) return;
+    try {
+      const s = await window.electronAPI.accountState();
+      if (status) status.textContent = s && s.signedIn ? `Signed in (${s.provider || 'account'})` : 'Not signed in';
+      if (email) email.textContent = s && s.profile && s.profile.email ? s.profile.email : '—';
+      if (note && s && s.unavailable) note.textContent = s.unavailable;
+    } catch (_) {}
+  }
+  on('account-sign-in', 'click', async () => {
+    const btn = document.getElementById('account-sign-in');
+    if (btn) btn.disabled = true;
+    ui.toast('Opening official Google sign-in...');
+    try {
+      const r = await window.electronAPI.accountSignInGoogle();
+      if (r && r.error) ui.toast(r.error, 'error');
+      else ui.toast('Signed in to Google account');
+    } catch (err) { ui.toast(err.message || 'Sign-in failed', 'error'); }
+    finally { if (btn) btn.disabled = false; await refreshAccountState(); }
+  });
+  on('account-sign-out', 'click', async () => {
+    const btn = document.getElementById('account-sign-out');
+    if (btn) btn.disabled = true;
+    try {
+      const r = await window.electronAPI.accountSignOut();
+      if (r && r.error) ui.toast(r.error, 'error');
+      else ui.toast('Signed out');
+    } catch (err) { ui.toast(err.message || 'Sign-out failed', 'error'); }
+    finally { if (btn) btn.disabled = false; await refreshAccountState(); }
+  });
+
   // ── Browsing data ──────────────────────────────────────────
   on('clear-data-confirm', 'click', async () => {
     const storages = [];
@@ -568,22 +607,32 @@
     ui.toast(result && result.ok ? 'Exported ' + result.count + ' bookmarks' : (result && result.error) || 'Export failed', result && result.ok ? '' : 'error');
   };
   let updateResult = null;
+  let updateDownloadReady = false;
   const renderUpdateResult = () => {
     const status = document.getElementById('update-status');
     const notes = document.getElementById('update-notes');
+    const progress = document.getElementById('update-progress');
     const open = document.getElementById('update-open');
+    const dl = document.getElementById('update-download');
+    const cancel = document.getElementById('update-cancel');
+    const apply = document.getElementById('update-apply');
     if (!status || !notes || !open) return;
-    if (!updateResult) { status.textContent = 'Not checked in this session'; notes.textContent = ''; open.classList.add('hidden'); return; }
-    if (updateResult.error) { status.textContent = updateResult.error; notes.textContent = ''; open.classList.add('hidden'); return; }
+    if (progress && !progress.dataset.busy) progress.textContent = '';
+    if (!updateResult) { status.textContent = 'Not checked in this session'; notes.textContent = ''; open.classList.add('hidden'); dl?.classList.add('hidden'); cancel?.classList.add('hidden'); apply?.classList.add('hidden'); return; }
+    if (updateResult.error) { status.textContent = updateResult.error; notes.textContent = ''; open.classList.add('hidden'); dl?.classList.add('hidden'); cancel?.classList.add('hidden'); apply?.classList.add('hidden'); return; }
     status.textContent = updateResult.updateAvailable
-      ? 'Version ' + updateResult.latest + ' is available (current: ' + updateResult.current + ')'
+      ? 'Version ' + updateResult.tag + ' is available (current: ' + updateResult.current + ')'
       : 'You are up to date (version ' + updateResult.current + ')';
     notes.textContent = updateResult.notes || 'No release notes were provided.';
-    open.classList.toggle('hidden', !updateResult.updateAvailable);
+    open.classList.toggle('hidden', !updateResult.url);
+    dl?.classList.toggle('hidden', !(updateResult.updateAvailable && updateResult.asset && !updateDownloadReady));
+    cancel?.classList.add('hidden');
+    apply?.classList.toggle('hidden', !updateDownloadReady);
   };
   const checkUpdate = async () => {
     const button = document.getElementById('update-check');
     if (button) button.disabled = true;
+    updateDownloadReady = false;
     try {
       updateResult = await window.electronAPI.checkUpdate();
       renderUpdateResult();
@@ -600,6 +649,54 @@
   };
   on('update-check', 'click', checkUpdate);
   on('update-open', 'click', openRelease);
+  on('update-download', 'click', async () => {
+    if (!updateResult || !updateResult.asset) return;
+    const progress = document.getElementById('update-progress');
+    const dl = document.getElementById('update-download');
+    const cancel = document.getElementById('update-cancel');
+    const apply = document.getElementById('update-apply');
+    if (progress) { progress.dataset.busy = '1'; progress.textContent = 'Downloading update...'; }
+    dl?.classList.add('hidden');
+    cancel?.classList.remove('hidden');
+    apply?.classList.add('hidden');
+    try {
+      const result = await window.electronAPI.updateDownload(updateResult);
+      if (progress) delete progress.dataset.busy;
+      if (result && result.cancelled) { progress.textContent = 'Download cancelled.'; renderUpdateResult(); return; }
+      if (result && result.error) { progress.textContent = result.error; ui.toast(result.error, 'error'); renderUpdateResult(); return; }
+      updateDownloadReady = true;
+      progress.textContent = 'Update verified (SHA-256: ' + String(result.sha256 || '').slice(0, 16) + '…, signature: ' + (result.signature || 'unknown') + '). Ready to install.';
+      cancel?.classList.add('hidden');
+      apply?.classList.remove('hidden');
+      ui.toast('Update downloaded and verified');
+    } catch (err) {
+      if (progress) { delete progress.dataset.busy; progress.textContent = err.message || 'Download failed'; }
+      renderUpdateResult();
+    }
+  });
+  on('update-cancel', 'click', async () => {
+    try { await window.electronAPI.updateCancel(); } catch (_) {}
+    const progress = document.getElementById('update-progress');
+    if (progress) { delete progress.dataset.busy; progress.textContent = 'Download cancelled.'; }
+    renderUpdateResult();
+  });
+  on('update-apply', 'click', async () => {
+    if (!updateDownloadReady) return;
+    if (!window.confirm('Install the verified update and restart Astarix?\n\nYour profile data will be preserved. The current executable will be backed up before replacement.')) return;
+    const result = await window.electronAPI.updateApply();
+    if (result && result.error) ui.toast(result.error, 'error');
+  });
+  if (window.electronAPI?.onUpdateProgress) {
+    window.electronAPI.onUpdateProgress(p => {
+      const progress = document.getElementById('update-progress');
+      if (!progress) return;
+      const received = Number(p.received) || 0;
+      const total = Number(p.total) || 0;
+      const pct = total ? Math.min(100, Math.round((received / total) * 100)) : 0;
+      progress.dataset.busy = '1';
+      progress.textContent = total ? `Downloading update… ${pct}% (${(received/1048576).toFixed(1)} / ${(total/1048576).toFixed(1)} MB)` : `Downloading update… ${(received/1048576).toFixed(1)} MB`;
+    });
+  }
   on('show-metrics', 'click', async () => {
     try {
       const result = await window.electronAPI.performanceMetrics();
@@ -670,7 +767,8 @@
     about: () => panels.openPanel('about'),
     exit: () => window.electronAPI.close(),
   };
-  document.querySelectorAll('.menu-item').forEach(item => {
+  const menuActionEls = document.querySelectorAll('#hamburger-menu [data-action]');
+  menuActionEls.forEach(item => {
     const activate = () => {
       const action = item.dataset.action;
       panels.closeMenu();
@@ -678,9 +776,26 @@
       if (fn) fn();
     };
     item.addEventListener('click', activate);
-    item.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); }
-    });
+    if (item.tagName !== 'BUTTON') {
+      item.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); }
+      });
+    }
+  });
+
+  dom.hamburger.addEventListener('keydown', event => {
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const focusables = Array.from(dom.hamburger.querySelectorAll('[role="menuitem"], .menu-zoom-btn'));
+    if (!focusables.length) return;
+    const idx = focusables.indexOf(document.activeElement);
+    event.preventDefault();
+    let next = 0;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = focusables.length - 1;
+    else if (event.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % focusables.length;
+    else if (event.key === 'ArrowUp') next = idx < 0 ? focusables.length - 1 : (idx - 1 + focusables.length) % focusables.length;
+    focusables[next].focus();
   });
 
   // ── IPC subscriptions ──────────────────────────────────────
@@ -700,6 +815,39 @@
     } catch (_) {}
   }
   if (window.electronAPI) {
+    const tabIdByWebContentsId = wcId => {
+      if (!Number.isSafeInteger(wcId) || wcId <= 0) return null;
+      try {
+        if (A.activeWebview && A.activeWebview.getWebContentsId && A.activeWebview.getWebContentsId() === wcId) {
+          return state.store.get().activeTabId;
+        }
+      } catch (_) {}
+      try {
+        if (dom.webview && dom.webview.getWebContentsId && dom.webview.getWebContentsId() === wcId) {
+          return state.store.get().activeTabId;
+        }
+      } catch (_) {}
+      const tabs = state.store.get().tabs;
+      for (const tab of tabs) {
+        try {
+          const el = A.tabpool && A.tabpool.element ? A.tabpool.element(tab.id) : null;
+          if (el && el.getWebContentsId && el.getWebContentsId() === wcId) return tab.id;
+        } catch (_) {}
+      }
+      return null;
+    };
+
+    if (window.electronAPI.onTabFaviconUpdated) {
+      window.electronAPI.onTabFaviconUpdated(payload => {
+        if (!payload || !Number.isSafeInteger(payload.webContentsId)) return;
+        const favicon = C.sanitizeFavicon ? C.sanitizeFavicon(payload.favicon) : '';
+        if (!favicon) return;
+        const tabId = tabIdByWebContentsId(payload.webContentsId);
+        if (tabId == null) return;
+        state.updateTabFavicon(tabId, favicon);
+      });
+    }
+
     window.electronAPI.onOpenUrl(url => { if (C.isValidHttpUrl(url)) openInNewTab(url); });
     window.electronAPI.onBrowserShortcut(action => {
       if (action === 'find') openFind();
@@ -747,6 +895,7 @@
     else if (ctrl && event.shiftKey && event.key.toLowerCase() === 'a') { event.preventDefault(); openAssistant('ask'); }
     else if (ctrl && event.shiftKey && event.key.toLowerCase() === 'i') { event.preventDefault(); window.electronAPI.openDevTools(); }
     else if (event.key === 'F12') { event.preventDefault(); window.electronAPI.openDevTools(); }
+    else if (event.key === 'Escape' && !dom.hamburger.classList.contains('hidden')) { event.preventDefault(); panels.closeMenu(); }
     else if (event.key === 'Escape' && findOpen) { event.preventDefault(); closeFind(); }
   });
 
@@ -778,7 +927,7 @@
   let lastHistorySig = '';
   let lastActiveTab = null;
   state.store.subscribe(st => {
-    const tabsSig = st.tabs.map(t => `${t.id}:${t.url}:${t.title}:${t.pinned ? 1 : 0}`).join('|') + '#' + st.activeTabId;
+    const tabsSig = st.tabs.map(t => `${t.id}:${t.url}:${t.title}:${t.pinned ? 1 : 0}:${t.favicon || ''}`).join('|') + '#' + st.activeTabId;
     if (tabsSig !== lastTabsSig) {
       lastTabsSig = tabsSig;
       ui.renderTabsBar();
@@ -790,17 +939,18 @@
       lastActiveTab = st.activeTabId;
       closeFind();
     }
-    const historySig = st.history.map(h => h.url + h.time).join('|');
+    const historySig = st.history.map(h => h.url + h.time + ':' + (h.favicon || '') + ':' + (h.title || '')).join('|');
     if (historySig !== lastHistorySig) {
       lastHistorySig = historySig;
       ui.renderRecent();
     }
-    const bookmarksSig = st.settings.showBookmarksBar + ':' + st.bookmarks.map(b => b.url + ':' + b.title + ':' + (b.folderPath || []).join('/')).join('|');
+    const bookmarksSig = st.settings.showBookmarksBar + ':' + st.bookmarks.map(b => b.url + ':' + b.title + ':' + (b.folderPath || []).join('/') + ':' + (b.favicon || '')).join('|');
     if (bookmarksSig !== lastBookmarksSig) {
       lastBookmarksSig = bookmarksSig;
       ui.renderBookmarksBar();
       ui.renderNtpShortcuts();
       state.updateBookmarkBtn((state.currentTab() || {}).url);
+      if (!dom.panels.bookmarks.classList.contains('hidden')) ui.renderBookmarks();
     }
   });
 
@@ -821,11 +971,13 @@
     ui.renderNtpShortcuts();
     ui.renderRecent();
     ui.renderBookmarksBar();
+    ui.initBookmarkManager();
     state.applySettings();
     state.watchSystemTheme();
     state.syncMemorySaver();
     renderUpdateResult();
     await refreshAdblockStatus();
+    await refreshAccountState();
 
     const settings = state.store.get().settings;
     let restored = 0;

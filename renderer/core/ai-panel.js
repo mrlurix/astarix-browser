@@ -21,7 +21,6 @@ window.Astarix = window.Astarix || {};
   const chip = byId('ai-provider-chip');
   const dot = byId('ai-status-dot');
   const disclosure = byId('ai-disclosure');
-  const consent = byId('ai-consent');
   const composer = byId('ai-composer');
 
   let conversation = [];
@@ -30,7 +29,6 @@ window.Astarix = window.Astarix || {};
   let current = null;
   let counter = 0;
   let providerState = null;
-  let pendingConsent = null;
 
   const MODE_PROMPTS = {
     'summarize-short': 'Summarize this page in a few sentences.',
@@ -147,29 +145,11 @@ window.Astarix = window.Astarix || {};
     }
   }
 
-  function requestConsent(displayName, endpoint) {
-    return new Promise(resolve => {
-      const name = byId('ai-consent-provider');
-      const host = byId('ai-consent-host');
-      if (!consent || !name || !host) { resolve(false); return; }
-      name.textContent = displayName || 'the configured provider';
-      try { host.textContent = new URL(endpoint || '').host || 'the configured endpoint'; }
-      catch (_) { host.textContent = 'the configured endpoint'; }
-      consent.classList.remove('hidden');
-      const finish = (answer) => {
-        byId('ai-consent-send').removeEventListener('click', accept);
-        byId('ai-consent-cancel').removeEventListener('click', decline);
-        document.removeEventListener('keydown', escape);
-        consent.classList.add('hidden');
-        resolve(answer);
-      };
-      const accept = () => finish(true);
-      const decline = () => finish(false);
-      const escape = event => { if (event.key === 'Escape') finish(false); };
-      byId('ai-consent-send').addEventListener('click', accept);
-      byId('ai-consent-cancel').addEventListener('click', decline);
-      document.addEventListener('keydown', escape);
-    });
+  // Consent is owned by the main process. The renderer only asks main to
+  // start the flow; the native dialog and the decision never live here.
+  async function requestConsent(request) {
+    if (!api.aiConsentRequest) return { ok: false, error: 'Page sharing is unavailable' };
+    return api.aiConsentRequest(request);
   }
 
   function buildRequest(text) {
@@ -198,26 +178,30 @@ window.Astarix = window.Astarix || {};
       try {
         const page = await api.aiExtractPage();
         if (page && page.text && page.text.trim()) {
-          const name = providerState && providerState.displayName ? providerState.displayName : 'the configured provider';
-          const accepted = await requestConsent(name, providerState && providerState.endpoint);
-          if (!accepted) {
-            current.body.textContent = 'Page sharing was cancelled.';
+          current.body.textContent = 'Waiting for page sharing approval…';
+          const decision = await requestConsent(request);
+          if (!decision || !decision.ok || !decision.token) {
+            current.body.textContent = decision && decision.error ? decision.error : 'Page sharing was cancelled.';
             current.node.classList.add('error');
+            current.node.classList.remove('busy');
             current = null;
             sendBtn.disabled = false;
             updateProviderStrip();
             return;
           }
-          if (api.aiConsent) {
-            const grant = await api.aiConsent({ text: page.text, url: page.url || '' });
-            if (grant && grant.token) request.consentToken = grant.token;
-          }
-          request.pageContext = { consent: true, text: page.text, url: page.url || '' };
+          request.consentToken = decision.token;
+          request.pageContext = { consent: true };
         } else {
           A.ui.toast('No page text was available; the question was sent without page context');
         }
-      } catch (_) {
-        A.ui.toast('Could not read the page; continuing without page context', 'error');
+      } catch (error) {
+        current.body.textContent = 'Could not read the page; no context was sent.';
+        current.node.classList.add('error');
+        current.node.classList.remove('busy');
+        current = null;
+        sendBtn.disabled = false;
+        updateProviderStrip();
+        A.ui.toast('Could not read the page; no context was sent', 'error');
       }
     }
 
@@ -493,7 +477,7 @@ window.Astarix = window.Astarix || {};
       await refreshSettings();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !panel.classList.contains('hidden') && consent.classList.contains('hidden')) close();
+      if (event.key === 'Escape' && !panel.classList.contains('hidden')) close();
     });
     const settings = A.state && A.state.store.get().settings;
     if (settings && settings.aiPanelWidth) applyWidth(settings.aiPanelWidth);

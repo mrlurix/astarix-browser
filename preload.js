@@ -64,12 +64,10 @@ function capAiChat(payload) {
     role: String((message && message.role) || '').slice(0, 20),
     content: String((message && message.content) || '').slice(0, 12000),
   })) : [];
+  // Page content is read by the main process, never accepted from here. Only
+  // the consent marker is forwarded so validation can require a fresh token.
   const pageContext = payload.pageContext && typeof payload.pageContext === 'object' && !Array.isArray(payload.pageContext)
-    ? {
-      consent: payload.pageContext.consent === true,
-      text: String(payload.pageContext.text || '').slice(0, 24000),
-      url: String(payload.pageContext.url || '').slice(0, 2000),
-    }
+    ? { consent: payload.pageContext.consent === true, text: '', url: '' }
     : undefined;
   return {
     requestId: String(payload.requestId || '').slice(0, 40),
@@ -107,12 +105,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
   writeBookmarkFile: (text) => ipcRenderer.invoke('write-bookmark-file', String(text || '').slice(0, 5000000)),
 
   checkUpdate: () => ipcRenderer.invoke('check-update'),
+  updateDownload: (info) => ipcRenderer.invoke('update-download', info && typeof info === 'object' ? {
+    tag: String(info.tag || '').slice(0, 60),
+    url: String(info.url || '').slice(0, 300),
+    notes: String(info.notes || '').slice(0, 6000),
+    asset: info.asset && typeof info.asset === 'object' ? {
+      name: String(info.asset.name || '').slice(0, 120),
+      url: String(info.asset.url || '').slice(0, 500),
+      size: Number(info.asset.size) || 0,
+    } : null,
+    shaAsset: info.shaAsset && typeof info.shaAsset === 'object' ? {
+      name: String(info.shaAsset.name || '').slice(0, 120),
+      url: String(info.shaAsset.url || '').slice(0, 500),
+    } : null,
+  } : null),
+  updateCancel: () => ipcRenderer.invoke('update-cancel'),
+  updateApply: () => ipcRenderer.invoke('update-apply'),
+  onUpdateProgress: (cb) => subscribe('update-download-progress', cb),
   openRelease: (url) => ipcRenderer.invoke('open-release', String(url || '').slice(0, 300)),
+  accountState: () => ipcRenderer.invoke('account-state'),
+  accountSignInGoogle: () => ipcRenderer.invoke('account-sign-in-google'),
+  accountSignOut: () => ipcRenderer.invoke('account-sign-out'),
   performanceMetrics: () => ipcRenderer.invoke('performance-metrics'),
 
   onDownloadStart: (cb) => subscribe('download-start', cb),
   onDownloadProgress: (cb) => subscribe('download-progress', cb),
   onDownloadDone: (cb) => subscribe('download-done', cb),
+  onTabFaviconUpdated: (cb) => subscribe('tab-favicon-updated', cb),
   downloadAction: (action, id) => ipcRenderer.invoke('download-action', String(action || '').slice(0, 20), String(id || '').slice(0, 100)),
 
   loadExtension: () => ipcRenderer.invoke('load-extension'),
@@ -142,9 +161,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   aiTest: () => ipcRenderer.invoke('ai-test'),
   aiChat: (payload) => ipcRenderer.invoke('ai-chat', capAiChat(payload)),
   aiCancel: (requestId) => ipcRenderer.send('ai-cancel', String(requestId || '').slice(0, 40)),
-  aiConsent: (context) => ipcRenderer.invoke('ai-consent', {
-    text: String((context && context.text) || '').slice(0, 24000),
-    url: String((context && context.url) || '').slice(0, 2000),
+  // The renderer may only ask main to start the consent flow; it cannot pass
+  // page text, cannot approve and cannot forge a token.
+  aiConsentRequest: (request) => ipcRenderer.invoke('ai-consent-request', {
+    requestId: String((request && request.requestId) || '').slice(0, 40),
+    mode: String((request && request.mode) || '').slice(0, 40),
+    messages: Array.isArray(request && request.messages)
+      ? request.messages.slice(0, 40).map(message => ({
+        role: String((message && message.role) || '').slice(0, 20),
+        content: String((message && message.content) || '').slice(0, 12000),
+      }))
+      : [],
   }),
   aiClearHistory: () => ipcRenderer.invoke('ai-clear-history'),
   copyAiText: (text) => ipcRenderer.invoke('copy-ai-text', String(text || '').slice(0, 60000)),

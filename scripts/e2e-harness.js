@@ -28,11 +28,27 @@ dialog.showOpenDialog = async () => {
   const file = process.env.ASTARIX_E2E_BOOKMARK_FILE;
   return file && fs.existsSync(file) ? { canceled: false, filePaths: [file] } : { canceled: true, filePaths: [] };
 };
-dialog.showMessageBox = async () => {
+const consentDecisionFile = path.join(outputDir, 'consent-decision.json');
+const consentDialogLog = path.join(outputDir, 'consent-dialogs.log');
+dialog.showMessageBox = async (_window, options = {}) => {
   // Count native prompts so the integration suite can prove that a failed
   // HTTPS upgrade produces exactly one dialog (main-process authority).
-  try { fs.appendFileSync(path.join(outputDir, 'messagebox.log'), 'x'); } catch (_) {}
-  return { response: 1, checkboxChecked: false };
+  try { fs.appendFileSync(path.join(outputDir, 'messagebox.log'), options && options.astarixConsent ? 'C' : 'x'); } catch (_) {}
+  if (!options || options.astarixConsent !== true) return { response: 1, checkboxChecked: false };
+  // Only the harness decides the answer; production never reads this file.
+  // Default is denial, so a missing or malformed control never grants access.
+  try {
+    fs.appendFileSync(consentDialogLog, JSON.stringify({
+      title: String(options.title || ''),
+      message: String(options.message || ''),
+      detail: String(options.detail || ''),
+    }) + '\n');
+  } catch (_) {}
+  let approved = false;
+  try {
+    approved = JSON.parse(fs.readFileSync(consentDecisionFile, 'utf8')) === 'approve';
+  } catch (_) {}
+  return { response: approved ? 0 : 1, checkboxChecked: false };
 };
 
 require('../main');

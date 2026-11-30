@@ -56,6 +56,17 @@ function makeManager(t, options = {}) {
   return { storage, manager };
 }
 
+function consentFor(manager, payload, page) {
+  return manager.issueConsent({
+    requestId: payload.requestId,
+    mode: payload.mode,
+    messages: payload.messages,
+    page: { text: String((page && page.text) || ''), url: String((page && page.url) || '') },
+    providerId: manager.config.providerId,
+    model: manager.config.model,
+  });
+}
+
 async function configure(manager, overrides = {}) {
   return manager.configure(Object.assign({
     enabled: true,
@@ -270,11 +281,15 @@ test('page context requires consent and is wrapped as untrusted data', async (t)
   }, {});
   assert.equal(denied.ok, false);
   assert.equal(sentMessages, null);
-  const allowed = await manager.chat({
+  const page = { text: 'public page text', url: 'https://site.test/a?token=secret' };
+  const approved = {
     requestId: 'req-4', mode: 'ask-page', messages: [{ role: 'user', content: 'what is this?' }],
-    pageContext: { consent: true, text: 'public page text', url: 'https://site.test/a?token=secret' },
-    consentToken: manager.issueConsent({ text: 'public page text', url: 'https://site.test/a?token=secret' }).token,
-  }, {});
+    pageContext: { consent: true, text: page.text, url: page.url },
+  };
+  const allowed = await manager.chat(
+    Object.assign({}, approved, { consentToken: consentFor(manager, approved, page).token }),
+    {},
+  );
   assert.equal(allowed.ok, true);
   assert.equal(sentMessages.length, 3);
   assert.equal(sentMessages[0].role, 'system');

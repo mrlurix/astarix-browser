@@ -9,12 +9,37 @@ window.Astarix = window.Astarix || {};
 (function (A) {
   const C = A.config;
   const bookmarkFormat = window.AstarixBookmarkFormat;
+  const HISTORY_KEY = 'astarix-history-v1';
+
+  function sanitizeHistoryEntry(item) {
+    if (!item || typeof item !== 'object') return null;
+    const url = typeof item.url === 'string' ? item.url.slice(0, C.LIMITS.MAX_URL) : '';
+    if (!C.isValidHttpUrl(url)) return null;
+    if (url === 'about:blank' || url.startsWith('chrome-devtools')) return null;
+    const title = (typeof item.title === 'string' && item.title ? item.title : url).slice(0, C.LIMITS.MAX_TITLE);
+    const time = Number.isFinite(item.time) ? Math.max(0, Math.floor(item.time)) : Date.now();
+    const favicon = C.sanitizeFavicon ? C.sanitizeFavicon(item.favicon) : '';
+    const entry = { url, title, time };
+    if (favicon) entry.favicon = favicon;
+    return entry;
+  }
+
+  function loadHistory() {
+    const list = C.readStoredArray(HISTORY_KEY, sanitizeHistoryEntry, C.LIMITS.MAX_HISTORY);
+    return Array.isArray(list) ? list.map(sanitizeHistoryEntry).filter(Boolean).slice(0, C.LIMITS.MAX_HISTORY) : [];
+  }
+
+  function persistHistory(history) {
+    const safe = (Array.isArray(history) ? history : []).map(sanitizeHistoryEntry).filter(Boolean).slice(0, C.LIMITS.MAX_HISTORY);
+    C.writeStored(HISTORY_KEY, safe);
+  }
+
   const store = A.store.createStore({
     tabs: [],
     activeTabId: null,
     tabCounter: 0,
     recentlyClosed: [],
-    history: [],
+    history: loadHistory(),
     downloads: C.readStoredArray('astarix-downloads',
       d => d && typeof d.id === 'string' && typeof d.filename === 'string', C.LIMITS.MAX_DOWNLOADS)
       .map(d => {
@@ -391,22 +416,54 @@ window.Astarix = window.Astarix || {};
     store.set({ tabs: store.get().tabs.map(t => (t.id === tabId ? Object.assign({}, t, { title: safe }) : t)) });
   }
 
+  function updateTabFavicon(tabId, favicon) {
+    const safe = C.sanitizeFavicon ? C.sanitizeFavicon(favicon) : '';
+    if (!safe) return;
+    let changed = false;
+    const tabs = store.get().tabs.map(t => {
+      if (t.id !== tabId || t.favicon === safe) return t;
+      changed = true;
+      return Object.assign({}, t, { favicon: safe });
+    });
+    if (!changed) return;
+    store.set({ tabs });
+    const tab = tabs.find(t => t.id === tabId);
+    if (tab && tab.url) {
+      let histChanged = false;
+      const history = store.get().history.map(h => {
+        if (h.url !== tab.url || h.favicon === safe) return h;
+        histChanged = true;
+        return Object.assign({}, h, { favicon: safe });
+      });
+      if (histChanged) { store.set({ history }); persistHistory(history); }
+    }
+  }
+
   // ── History ────────────────────────────────────────────────
-  function addHistory(url, title) {
+  function addHistory(url, title, favicon) {
     if (!C.isValidHttpUrl(url)) return;
     if (url === 'about:blank' || url.startsWith('chrome-devtools')) return;
     const safeTitle = (typeof title === 'string' && title ? title : url).slice(0, C.LIMITS.MAX_TITLE);
-    const history = [{ url: url.slice(0, C.LIMITS.MAX_URL), title: safeTitle, time: Date.now() }]
-      .concat(store.get().history);
+    const tabFav = C.sanitizeFavicon ? C.sanitizeFavicon(favicon) : '';
+    const existingFav = tabFav || ((store.get().history.find(h => h.url === url) || {}).favicon || '');
+    const entry = { url: url.slice(0, C.LIMITS.MAX_URL), title: safeTitle, time: Date.now() };
+    if (existingFav) entry.favicon = existingFav;
+    const history = [entry].concat(store.get().history);
     if (history.length > C.LIMITS.MAX_HISTORY) history.length = C.LIMITS.MAX_HISTORY;
     store.set({ history });
+    persistHistory(history);
   }
 
   function clearHistory(range) {
     const cutoffs = { hour: 3600000, day: 86400000, week: 604800000, month: 2592000000 };
     const st = store.get();
     const age = cutoffs[range];
-    store.set({ history: range === 'all' || !age ? [] : st.history.filter(item => Date.now() - item.time <= age) });
+    const history = range === 'all' || !age ? [] : st.history.filter(item => Date.now() - item.time <= age);
+    store.set({ history });
+    if (range === 'all' || !age) {
+      try { localStorage.removeItem(HISTORY_KEY); } catch (_) {}
+    }
+    persistHistory(history);
   }
 
   // ── Downloads ──────────────────────────────────────────────
@@ -496,7 +553,12 @@ window.Astarix = window.Astarix || {};
     if (st.bookmarks.some(b => b.url === url)) return false;
     if (st.bookmarks.length >= C.LIMITS.MAX_BOOKMARKS) return false;
     const safeTitle = (typeof title === 'string' && title ? title : url).slice(0, C.LIMITS.MAX_TITLE);
-    const bookmarks = [{ url, title: safeTitle, time: Date.now(), folderPath: bookmarkFormat.normalizeFolderPath(folderPath) }].concat(st.bookmarks);
+    const tabFav = (st.tabs.find(t => t.url === url) || {}).favicon || '';
+    const histFav = ((st.history.find(h => h.url === url) || {}).favicon || '');
+    const favicon = C.sanitizeFavicon ? C.sanitizeFavicon(tabFav || histFav) : '';
+    const entry = { url, title: safeTitle, time: Date.now(), folderPath: bookmarkFormat.normalizeFolderPath(folderPath) };
+    if (favicon) entry.favicon = favicon;
+    const bookmarks = [entry].concat(st.bookmarks);
     store.set({ bookmarks });
     persistBookmarks();
     updateBookmarkBtn(url);
@@ -514,6 +576,102 @@ window.Astarix = window.Astarix || {};
       if (tab) updateBookmarkBtn(tab.url);
     }
     return added;
+  }
+
+  function updateBookmark(originalUrl, patch) {
+    const result = bookmarkFormat.updateBookmark(store.get().bookmarks, originalUrl, patch);
+    if (result.error) return result;
+    store.set({ bookmarks: result.bookmarks });
+    persistBookmarks();
+    const tab = currentTab();
+    if (tab) updateBookmarkBtn(tab.url);
+    return result;
+  }
+
+  function moveBookmark(url, folderPath) {
+    const result = bookmarkFormat.moveBookmark(store.get().bookmarks, url, folderPath);
+    if (result.error) return result;
+    store.set({ bookmarks: result.bookmarks });
+    persistBookmarks();
+    return result;
+  }
+
+  function reorderBookmark(sourceUrl, targetUrl, position) {
+    const result = bookmarkFormat.reorderBookmarks(store.get().bookmarks, sourceUrl, targetUrl, position);
+    if (result.error) return result;
+    store.set({ bookmarks: result.bookmarks });
+    persistBookmarks();
+    return result;
+  }
+
+  function createBookmarkFolder(folderPath) {
+    const normalized = bookmarkFormat.normalizeFolderPath(folderPath);
+    // Folders are implicit in bookmark paths; creating an empty folder is represented
+    // by ensuring path is valid. We persist a lightweight marker in settings-less store? 
+    // Instead, keep implicit model: folder exists when used. For explicit empty folder creation,
+    // store a hidden marker entry in a separate localStorage key.
+    const key = 'astarix-bookmark-folders-v1';
+    const existing = C.readStoredArray(key, x => typeof x === 'string' && x.length <= 300, 200);
+    const joined = normalized.join(' / ');
+    if (!existing.includes(joined)) {
+      existing.push(joined);
+      C.writeStored(key, existing.slice(0, 200));
+    }
+    return { ok: true, folderPath: normalized };
+  }
+
+  function listBookmarkFolders() {
+    const key = 'astarix-bookmark-folders-v1';
+    const stored = C.readStoredArray(key, x => typeof x === 'string' && x.length <= 300, 200)
+      .map(x => x.split(' / ').map(p => p.trim()).filter(Boolean)).filter(x => x.length);
+    const fromBookmarks = (store.get().bookmarks || []).map(b => b.folderPath);
+    const all = ['Bookmarks bar'];
+    const seen = new Set(['Bookmarks bar']);
+    for (const p of stored.concat(fromBookmarks)) {
+      const n = bookmarkFormat.normalizeFolderPath(p);
+      for (let i = 1; i <= n.length; i++) {
+        const joined = n.slice(0, i).join(' / ');
+        if (seen.has(joined)) continue;
+        seen.add(joined);
+        all.push(joined);
+      }
+    }
+    return all;
+  }
+
+  function renameBookmarkFolder(fromPath, toName) {
+    const result = bookmarkFormat.renameFolder(store.get().bookmarks, fromPath, toName);
+    if (result.error) return result;
+    // update explicit folder markers
+    const key = 'astarix-bookmark-folders-v1';
+    const from = bookmarkFormat.normalizeFolderPath(fromPath).join(' / ');
+    const base = bookmarkFormat.normalizeFolderPath(fromPath).slice(0, -1);
+    const cleanName = String(toName || '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 100);
+    const to = base.concat(cleanName).join(' / ');
+    const stored = C.readStoredArray(key, x => typeof x === 'string' && x.length <= 300, 200).map(p => {
+      if (p === from) return to;
+      if (p.startsWith(from + ' / ')) return to + p.slice(from.length);
+      return p;
+    });
+    C.writeStored(key, Array.from(new Set(stored)).slice(0, 200));
+    store.set({ bookmarks: result.bookmarks });
+    persistBookmarks();
+    return result;
+  }
+
+  function deleteBookmarkFolder(folderPath, mode) {
+    const result = bookmarkFormat.deleteFolder(store.get().bookmarks, folderPath, mode);
+    if (result.error) return result;
+    const key = 'astarix-bookmark-folders-v1';
+    const target = bookmarkFormat.normalizeFolderPath(folderPath).join(' / ');
+    const stored = C.readStoredArray(key, x => typeof x === 'string' && x.length <= 300, 200)
+      .filter(p => !(p === target || p.startsWith(target + ' / ')));
+    C.writeStored(key, stored);
+    store.set({ bookmarks: result.bookmarks });
+    persistBookmarks();
+    const tab = currentTab();
+    if (tab) updateBookmarkBtn(tab.url);
+    return result;
   }
 
   function removeBookmark(url) {
@@ -861,9 +1019,11 @@ window.Astarix = window.Astarix || {};
     store, persistSettings, persistBookmarks, persistDownloads, persistExtensions,
     setEngine, cycleEngine, setZoom, zoomBy,
     createTab, activateTab, closeTab, setPinned, closeOtherTabs, closeTabsToTheRight, visibleTabs, duplicateTab, restoreRecentlyClosed,
-    restoreSession, sessionSnapshot, currentTab, navigate, continueInsecure, updateTabUrl, clearHttpCandidate, updateTabTitle, unloadWebview, upgradeUrl, notifyActiveWebview,
+    restoreSession, sessionSnapshot, currentTab, navigate, continueInsecure, updateTabUrl, clearHttpCandidate, updateTabTitle, updateTabFavicon, unloadWebview, upgradeUrl, notifyActiveWebview,
     addHistory, clearHistory, addDownload, updateDownloadProgress, completeDownload, downloadAction, clearDownloads,
-    addBookmark, removeBookmark, mergeBookmarks, toggleBookmark, isBookmarked, updateBookmarkBtn,
+    addBookmark, removeBookmark, mergeBookmarks, updateBookmark, moveBookmark, reorderBookmark,
+    createBookmarkFolder, listBookmarkFolders, renameBookmarkFolder, deleteBookmarkFolder,
+    toggleBookmark, isBookmarked, updateBookmarkBtn,
     addExtension, updateSettings, resetSettings, applySettings, applyKeepTabs, applyPerfMode, perfModeActive, pushMemorySaver, syncMemorySaver, perfModeInfo, renderPerfBadge,
     applyTheme, watchSystemTheme, applyDarkSites, clearDarkSites, applyDarkSitesAll, shouldDarkSite,
     scheduleSuggestions, showSuggestions, hideSuggestions, highlightSuggestion, selectedSuggestion,

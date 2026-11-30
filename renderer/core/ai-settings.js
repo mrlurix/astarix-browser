@@ -79,9 +79,13 @@ window.Astarix = window.Astarix || {};
       main.appendChild(name);
       let hostName = definition.endpoint;
       try { hostName = new URL(definition.endpoint).host; } catch (_) {}
-      const lastTest = definition.lastTest ? ' / last test: ' + definition.lastTest.code : '';
-      main.appendChild(el('div', 'provider-meta', hostName + ' / ' + definition.model
-        + ' / key: ' + (definition.hasKey ? definition.keyMode : 'none') + lastTest));
+      const lastTest = definition.lastTest
+        ? ' / last test: ' + definition.lastTest.code + ' (' + definition.lastTest.latencyMs + ' ms)'
+        : ' / last test: not run';
+      const meta = el('div', 'provider-meta', hostName + ' / ' + definition.model
+        + ' / key: ' + (definition.hasKey ? definition.keyMode : 'none') + lastTest);
+      if (definition.lastTest) meta.classList.add(definition.lastTest.code === 'success' ? 'ok' : 'fail');
+      main.appendChild(meta);
       row.appendChild(main);
 
       const actions = el('div', 'provider-actions');
@@ -381,7 +385,15 @@ window.Astarix = window.Astarix || {};
           A.ui.toast(result && result.ok ? 'Non-sensitive settings copied' : 'Settings could not be copied', result && result.ok ? '' : 'error');
         }
         if (action === 'remove') {
-          if (!window.confirm('Remove this provider? Its saved key will be deleted too.')) return;
+          const target = definitions.find(item => item.id === id);
+          if (target && target.id === catalog.activeId && target.id === catalog.defaultId) {
+            A.ui.toast('Select another default provider before removing the active one', 'error');
+            return;
+          }
+          const replacement = catalog.defaultId !== id ? catalog.defaultId : (definitions.find(item => item.id !== id) || {}).id;
+          if (!window.confirm('Remove ' + (target ? target.name : 'this provider')
+            + '? Its saved key will be deleted and the active provider will become '
+            + (definitions.find(item => item.id === replacement) ? definitions.find(item => item.id === replacement).name : 'another provider') + '.')) return;
           const result = await api.aiProviderRemove(id);
           A.ui.toast(result && result.ok ? 'Provider removed' : (result && result.error) || 'Provider could not be removed', result && result.ok ? '' : 'error');
           await refresh(); await refreshGeneral();

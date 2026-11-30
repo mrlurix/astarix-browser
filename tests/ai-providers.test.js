@@ -56,6 +56,17 @@ function makeManager(t, options = {}) {
   return { storage, manager, dir };
 }
 
+function consentFor(manager, payload, page) {
+  return manager.issueConsent({
+    requestId: payload.requestId,
+    mode: payload.mode,
+    messages: payload.messages,
+    page: { text: String((page && page.text) || ''), url: String((page && page.url) || '') },
+    providerId: manager.config.providerId,
+    model: manager.config.model,
+  });
+}
+
 function definition(overrides = {}) {
   return Object.assign({
     name: 'Second provider',
@@ -93,20 +104,20 @@ test('page consent requires a fresh main-process token', async (t) => {
   const denied = await manager.chat(payload, {});
   assert.equal(denied.ok, false);
   assert.equal(sent, false);
-  const token = manager.issueConsent({ text: 'page text' }).token;
+  const token = consentFor(manager, payload, payload.pageContext).token;
   const allowed = await manager.chat(Object.assign({}, payload, { consentToken: token }), {});
   assert.equal(allowed.ok, true);
   assert.equal(sent, true);
   const replay = await manager.chat(Object.assign({}, payload, { consentToken: token }), {});
   assert.equal(replay.ok, false);
-  const other = manager.issueConsent({ text: 'page text' }).token;
+  const other = consentFor(manager, payload, payload.pageContext).token;
   const swapped = await manager.chat(Object.assign({}, payload, {
     pageContext: { consent: true, text: 'different page' }, consentToken: other,
   }), {});
   assert.equal(swapped.ok, false);
   assert.notEqual(
-    manager.consentDigest({ text: 'X\nhttp://a', url: 'http://b\nhttp://c' }),
-    manager.consentDigest({ text: 'X\nhttp://a\nhttp://b', url: 'http://c' }),
+    manager.consentDigest({ page: { text: 'X\nhttp://a', url: 'http://b\nhttp://c' } }),
+    manager.consentDigest({ page: { text: 'X\nhttp://a\nhttp://b', url: 'http://c' } }),
   );
 });
 
@@ -204,13 +215,18 @@ test('connection results classify the required failure modes', () => {
   assert.equal(tester.classify(new ProviderHttpError(404)).code, 'model-not-found');
   assert.equal(tester.classify(new ProviderHttpError(429)).code, 'rate-limited');
   assert.equal(tester.classify(new ProviderHttpError(400)).code, 'invalid-endpoint');
-  assert.equal(tester.classify(new ProviderHttpError(500)).code, 'invalid-response');
+  assert.equal(tester.classify(new ProviderHttpError(500)).code, 'server-error');
   assert.equal(tester.classify(new Error('ENOTFOUND host')).code, 'network-error');
   assert.equal(tester.classify(new Error('Unsupported protocol')).code, 'unsupported-protocol');
   assert.equal(tester.classify(new Error('Invalid response'), {}).code, 'invalid-response');
   const started = Date.now() - 40000;
   assert.equal(tester.classify(new Error('aborted'), { started, timeoutMs: 30000, signal: { aborted: true } }).code, 'timeout');
-  assert.equal(Object.keys(RESULTS).length, 9);
+  assert.equal(Object.keys(RESULTS).length, 11);
+  assert.equal(tester.classify(new ProviderHttpError(408)).code, 'timeout');
+  assert.equal(tester.classify(new ProviderHttpError(503)).code, 'server-error');
+  assert.equal(tester.classify(new Error('unable to verify the first certificate')).code, 'tls-error');
+  assert.equal(tester.isRetryable('server-error'), true);
+  assert.equal(tester.isRetryable('auth-failed'), false);
 });
 
 test('connection test targets a chosen provider without switching the active one', async (t) => {

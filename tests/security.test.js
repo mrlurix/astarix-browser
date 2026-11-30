@@ -276,7 +276,8 @@ test('notable permissions alone require consent and harmless manifests do not', 
   const notable = screenManifest({ ...BASE_MANIFEST, permissions: ['activeTab', 'scripting'] });
   assert.equal(notable.ok, true);
   assert.equal(notable.needsConsent, true);
-  assert.deepEqual(notable.consent, { notable: ['activeTab', 'scripting'] });
+  assert.deepEqual(notable.consent.notable, ['activeTab', 'scripting']);
+  assert.equal(notable.consent.mv3, true);
 
   const harmless = screenManifest({
     ...BASE_MANIFEST,
@@ -755,7 +756,8 @@ test('installFromCrx also requires consent for notable permissions', (t) => {
     permissions: ['tabs'],
   }), root);
   assert.equal(result.needsConsent, true);
-  assert.deepEqual(result.consent, { notable: ['tabs'] });
+  assert.deepEqual(result.consent.notable, ['tabs']);
+  assert.equal(result.consent.mv3, true);
   assert.equal(fs.existsSync(path.join(root, EXTENSION_ID)), false);
   assertNoStaging(root);
 });
