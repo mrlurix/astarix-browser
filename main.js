@@ -11,11 +11,13 @@ const { UpdateManager } = require('./lib/update-manager');
 const { AccountManager } = require('./lib/account-manager');
 const bookmarkFormat = require('./lib/bookmarks');
 const validation = require('./lib/validation');
+const { createRendererSender } = require('./lib/renderer-bridge');
 const aiValidation = require('./lib/ai/ai-validation');
 const { AIStorage } = require('./lib/ai/ai-storage');
 const { AIManager } = require('./lib/ai/ai-manager');
 
 let mainWindow;
+const sendToRenderer = createRendererSender(() => mainWindow);
 // A single pending save path was a race: any other download that started in
 // the same window could consume it. It is now bound to one exact URL and
 // expires quickly, so an unrelated download can never be written there.
@@ -540,13 +542,18 @@ app.on('web-contents-created', (_event, contents) => {
     webPreferences.experimentalFeatures = false;
   });
   contents.on('did-attach-webview', (_event, guest) => {
+    if (!guest || guest.isDestroyed()) return;
     try { guest.setBackgroundThrottling(guest.id !== activeWebContentsId); } catch (_) {}
-    guest.on('page-favicon-updated', (_event, favicons) => {
-      if (!mainWindow || mainWindow.isDestroyed()) return;
+    const onFavicon = (_favEvent, favicons) => {
+      if (!guest || guest.isDestroyed()) return;
       const list = Array.isArray(favicons) ? favicons : [];
       const favicon = list.map(v => validation.sanitizeFavicon(v)).find(Boolean) || '';
       if (!favicon) return;
       sendToRenderer('tab-favicon-updated', { webContentsId: guest.id, favicon });
+    };
+    guest.on('page-favicon-updated', onFavicon);
+    guest.once('destroyed', () => {
+      try { guest.removeListener('page-favicon-updated', onFavicon); } catch (_) {}
     });
   });
 });

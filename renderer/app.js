@@ -486,12 +486,23 @@
     const status = document.getElementById('account-status');
     const email = document.getElementById('account-email');
     const note = document.getElementById('account-note');
+    const signInBtn = document.getElementById('account-sign-in');
     if (!window.electronAPI?.accountState) return;
     try {
       const s = await window.electronAPI.accountState();
-      if (status) status.textContent = s && s.signedIn ? `Signed in (${s.provider || 'account'})` : 'Not signed in';
+      const configured = !s || s.configured !== false;
+      if (status) {
+        if (s && s.signedIn) status.textContent = `Signed in (${s.provider || 'account'})`;
+        else if (!configured) status.textContent = 'Configuration required / نیازمند پیکربندی';
+        else status.textContent = 'Not signed in';
+      }
       if (email) email.textContent = s && s.profile && s.profile.email ? s.profile.email : '—';
-      if (note && s && s.unavailable) note.textContent = s.unavailable;
+      if (note) {
+        if (s && s.unavailable) note.textContent = s.unavailable;
+        else if (!configured) note.textContent = s.configurationMessage || 'Google sign-in is not configured. Set ASTARIX_GOOGLE_CLIENT_ID or create oauth-config.json with googleClientId. ورود گوگل پیکربندی نشده است.';
+        else note.textContent = 'Passkeys/WebAuthn: supported by Chromium for HTTPS websites when the OS authenticator (including Windows Hello where available) is present. Astarix allows WebAuthn permissions only for HTTP(S) origins.';
+      }
+      if (signInBtn) signInBtn.disabled = !configured || !!(s && s.signedIn);
     } catch (_) {}
   }
   on('account-sign-in', 'click', async () => {

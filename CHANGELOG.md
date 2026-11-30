@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.5.1 — 2026-12-01
+
+### Fixed
+
+- **Main process crash:** Fixed `ReferenceError: sendToRenderer is not defined` when a webview favicon update event fired. Added a guarded renderer bridge (`lib/renderer-bridge.js`) that only sends to a valid, non-destroyed main window webContents and added listener cleanup on guest destruction.
+- **Google sign-in configuration:** OAuth configuration is now resolved from predictable locations (`ASTARIX_GOOGLE_CLIENT_ID`, `userData/oauth-config.json`, portable executable directory, executable directory). Missing configuration no longer crashes the app; account state reports `Configuration required / نیازمند پیکربندی` with bilingual guidance, and sign-in is disabled until configured. No password is collected; tokens remain encrypted in main process secure storage.
+
+### Testing
+
+- Added regression tests for renderer bridge guards, main-process sendToRenderer definition/use order, favicon listener cleanup, and OAuth config resolution/fallback behavior.
+
 ## v1.5.0 — 2026-12-01
 
 ### Added

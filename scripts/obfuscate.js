@@ -84,6 +84,7 @@ obfuscateFile(path.join(staging, 'lib', 'ai', 'connection-tester.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'streaming-handler.js'));
 obfuscateFile(path.join(staging, 'lib', 'bookmarks.js'));
 obfuscateFile(path.join(staging, 'lib', 'validation.js'));
+obfuscateFile(path.join(staging, 'lib', 'renderer-bridge.js'));
 obfuscateFile(path.join(staging, 'lib', 'session-store.js'));
 obfuscateFile(path.join(staging, 'lib', 'adblock.js'));
 obfuscateFile(path.join(staging, 'lib', 'updater.js'));
