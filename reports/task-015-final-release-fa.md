@@ -149,9 +149,9 @@ Baseline سناریوهای درخواستی اجرا شد (`scripts/perf-benchm
 
 ## 17) Git Commit / Tag / Release
 
-- Commit: **PENDING**
-- Tag: **PENDING (`v1.6.0`)**
-- GitHub Release URL: **PENDING**
+- Commit: `413ce65` (TASK 015: stabilize E2E, finalize AI/providers, perf baseline, docs, and v1.6.0 release prep)
+- Tag: `v1.6.0` (در حال انتشار)
+- GitHub Release URL: **PENDING** (پس از push/release تکمیل می‌شود)
 - فایل منتشرشده: `Astarix-Browser-Portable.exe`
 - SHA-256 فایل منتشرشده: `198919142816F0319C2455C0852B9EDE27AF221A7DD5920E35E6A4947A666D6C`
 
@@ -165,4 +165,4 @@ Baseline سناریوهای درخواستی اجرا شد (`scripts/perf-benchm
 
 ## 19) وضعیت نهایی
 
-**RELEASE CANDIDATE — PENDING FINAL COMMIT/TAG/RELEASE** (در صورت عدم مشاهده مشکل بلاک‌کننده جدید در مراحل انتشار).
+**COMPLETED WITH LIMITATIONS** — Gates اصلی فنی (test/syntax/e2e 3x/audit/build/asar/fuses/obfuscation/portable smoke) سبز هستند؛ محدودیت‌ها به‌صورت شفاف ثبت شده‌اند. انتشار در صورت تکمیل push/tag/release انجام می‌شود.
