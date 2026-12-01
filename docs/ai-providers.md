@@ -4,9 +4,11 @@ Astarix includes an optional assistant. It is disabled until you configure a pro
 
 ## Provider model
 
-Astarix ships one built-in adapter: **OpenAI-compatible API**. It works with any service that exposes the OpenAI chat-completions shape, including local servers such as Ollama or LM Studio. A second protocol, **Custom Provider Adapter**, is available for adapters registered in the main process. If no adapter is registered for a chosen provider type, Astarix reports `Unsupported protocol` instead of pretending the connection will work.
+Astarix includes registered adapters for **OpenAI-compatible API**, **Google Gemini (native)**, and **Anthropic Claude (native)**. OpenAI-compatible presets can be used for compatible services (including OpenAI, OpenRouter, Groq, Together, Fireworks, Perplexity, Mistral, DeepSeek, xAI, Cohere compatibility endpoint, Ollama, and LM Studio). A **Custom Provider Adapter** protocol is available for adapters registered in the main process. If no adapter is registered for a chosen provider type, Astarix reports `Unsupported protocol` instead of pretending the connection will work.
 
-Adapters are registered in `lib/ai/provider-registry.js`; new adapters and presets can be added without changing the interface or the AI core. The assistant UI asks the main process for the list of registered protocols, adapters, presets and capabilities. It never imports provider code itself and never receives a credential.
+Adapters are registered in `lib/ai/provider-registry.js`. The assistant UI asks the main process for the list of registered protocols, adapters, presets and capabilities. It never imports provider code itself and never receives a credential.
+
+**Status note:** Cloud/local provider integrations that have not been live-verified with real credentials/environments are marked as **LIVE VERIFICATION REQUIRED** in release reports. Mocked/local tests do not replace live provider verification.
 
 ## Settings layout
 

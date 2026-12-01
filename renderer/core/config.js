@@ -22,7 +22,7 @@ function hasEngine(key) {
 
 // Muted, desktop-grade accents. Keys are unchanged so saved settings migrate.
 const ACCENTS = {
-  purple: { deep: '#5b21b6', brand: '#8b5cf6', vibrant: '#a78bfa', soft: '#c4b5fd' },
+  purple: { deep: '#6d28d9', brand: '#9b5cff', vibrant: '#b794ff', soft: '#d0bcff' },
   blue: { deep: '#2f548f', brand: '#4f78c7', vibrant: '#6a90d6', soft: '#9db7e6' },
   green: { deep: '#2c7a56', brand: '#3f9f6e', vibrant: '#59b687', soft: '#8fcda9' },
   red: { deep: '#993b37', brand: '#c9605b', vibrant: '#d77a76', soft: '#e6a5a2' },

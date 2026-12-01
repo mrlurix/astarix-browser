@@ -4,3 +4,5 @@ build-staging/
 *.log
 .DS_Store
 Thumbs.db
+
+reports/task-015/backup/*.exe

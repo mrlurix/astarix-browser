@@ -44,9 +44,12 @@ A fast, private, and fully customizable desktop web browser for Windows, built o
 - Ask questions, summarize or explain the current page, translate, rewrite text and improve search queries
 - Explicit context-menu action for selected text; nothing is sent automatically
 - Multiple custom providers saved at once, with add, edit, duplicate, enable, default, activation and deletion controls
-- OpenAI-compatible API and custom adapter protocols, presets, custom headers, organization ID and API version
-- Manual model entry or API model discovery, a selected model shown in the panel, and streaming or single-response modes
+- Native adapters for **Google Gemini** and **Anthropic Claude**; OpenAI-compatible adapter for compatible providers/presets
+- Presets include OpenAI, OpenRouter, Groq, Together, Fireworks, Perplexity, Mistral, DeepSeek, xAI, Cohere (compatibility endpoint), Ollama (local), LM Studio (local), and custom endpoints
+- Manual model entry/edit/removal, API model discovery where supported, default/active model selection, and streaming or single-response modes
+- Capability/model metadata UI (streaming, vision, tools, JSON output, function calling, context window) — values are shown honestly; unsupported/unknown capabilities are not advertised as active
 - Detailed connection results such as success, authentication failure, invalid endpoint, missing model, timeout, rate limit and unsupported protocol
+- Cloud/local provider live verification requires real credentials/environment and is tracked as **LIVE VERIFICATION REQUIRED** where not yet verified
 - Full privacy details and setup instructions in [docs/ai-providers.md](docs/ai-providers.md)
 
 **Personalization**
@@ -87,6 +90,12 @@ Astarix is hardened on two fronts:
 **Protecting the app from tampering**
 - Production builds are obfuscated (`javascript-obfuscator`) and packaged with Electron Fuses: `RunAsNode` off, Node-options/CLI-inspect disabled, asar integrity validation on, app loads from asar only
 - Remote debugging switches and site-isolation-disabling flags are blocked at startup
+
+## Screenshots
+
+| Main window | AI settings | Settings |
+|---|---|---|
+| ![Main window](docs/assets/screenshots/01-main-window.png) | ![AI settings](docs/assets/screenshots/06-ai-settings.png) | ![Settings](docs/assets/screenshots/11-performance-settings.png) |
 
 ## Download
 

@@ -75,15 +75,17 @@ async function configure(manager, overrides = {}) {
   }, overrides));
 }
 
-test('provider registry exposes metadata only and registers OpenAI-compatible provider', () => {
+test('provider registry exposes metadata and registers built-in providers', () => {
   const list = registry.list();
-  assert.equal(list.length, 1);
-  assert.equal(list[0].id, 'openai-compatible');
-  assert.equal(list[0].capabilities.streaming, true);
+  assert.ok(list.length >= 1);
+  const openai = list.find(p => p.id === 'openai-compatible');
+  assert.ok(openai);
+  assert.equal(openai.capabilities.streaming, true);
   assert.equal(typeof registry.get('openai-compatible').chat, 'function');
   assert.equal(registry.get('missing'), null);
+  const before = registry.list().length;
   registry.register({ create: () => ({ id: 'extra-provider', label: 'Extra', capabilities: {} }) });
-  assert.equal(registry.list().length, 2);
+  assert.equal(registry.list().length, before + 1);
   assert.throws(() => registry.register({ create: () => ({ id: 'extra-provider' }) }));
 });
 

@@ -362,11 +362,16 @@
                     <div class="check-row"><input type="checkbox" id="ai-pd-streaming" checked><label for="ai-pd-streaming">Streaming support</label></div>
                     <div class="cap-grid" aria-label="Supported capabilities">
                       <label><input type="checkbox" id="ai-cap-streaming" checked> Streaming</label>
+                      <label><input type="checkbox" id="ai-cap-vision"> Vision</label>
+                      <label><input type="checkbox" id="ai-cap-tools"> Tools</label>
+                      <label><input type="checkbox" id="ai-cap-jsonOutput"> JSON Output</label>
+                      <label><input type="checkbox" id="ai-cap-functionCalling"> Function Calling</label>
                       <label><input type="checkbox" id="ai-cap-temperature" checked> Temperature</label>
-                      <label><input type="checkbox" id="ai-cap-max-tokens" checked> Max tokens</label>
+                      <label><input type="checkbox" id="ai-cap-maxTokens" checked> Max tokens</label>
                       <label><input type="checkbox" id="ai-cap-translation" checked> Translation</label>
                       <label><input type="checkbox" id="ai-cap-models"> Model discovery</label>
                     </div>
+                    <div class="setting-row"><label for="ai-pd-context-window">Context window (optional)</label><input type="number" id="ai-pd-context-window" min="1" max="20000000" step="1" aria-label="Context window"></div>
                     <div class="header-head"><span class="micro">CUSTOM HEADERS</span><button type="button" class="mini-btn" id="ai-pd-add-header">Add header</button></div>
                     <div id="ai-pd-headers" class="header-list"></div>
                     <div class="setting-note">Authentication, host, framing and content-type headers are reserved and cannot be overridden.</div>
@@ -387,7 +392,9 @@
                 <form id="ai-model-form" class="model-form" aria-label="Add model">
                   <input type="text" id="ai-model-id" maxlength="120" aria-label="Model id" placeholder="Model id" spellcheck="false">
                   <input type="text" id="ai-model-name" maxlength="120" aria-label="Model display name" placeholder="Display name">
-                  <button type="submit" class="mini-btn">Add model</button>
+                  <input type="number" id="ai-model-context" min="1" max="20000000" step="1" aria-label="Context window (optional)" placeholder="Context window">
+                  <button type="submit" class="mini-btn" id="ai-model-submit">Add model</button>
+                  <button type="button" class="mini-btn" id="ai-model-cancel-edit" hidden>Cancel edit</button>
                 </form>
                 <div class="setting-note" id="ai-model-status"></div>
               </div>

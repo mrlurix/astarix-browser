@@ -82,6 +82,8 @@ obfuscateFile(path.join(staging, 'lib', 'ai', 'provider-config-manager.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'model-registry.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'connection-tester.js'));
 obfuscateFile(path.join(staging, 'lib', 'ai', 'streaming-handler.js'));
+obfuscateFile(path.join(staging, 'lib', 'ai', 'gemini-provider.js'));
+obfuscateFile(path.join(staging, 'lib', 'ai', 'anthropic-provider.js'));
 obfuscateFile(path.join(staging, 'lib', 'bookmarks.js'));
 obfuscateFile(path.join(staging, 'lib', 'validation.js'));
 obfuscateFile(path.join(staging, 'lib', 'renderer-bridge.js'));

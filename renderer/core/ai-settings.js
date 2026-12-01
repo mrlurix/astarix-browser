@@ -16,7 +16,12 @@ window.Astarix = window.Astarix || {};
   let catalog = null;
   let editingId = null;
 
-  const CAP_KEYS = ['streaming', 'temperature', 'maxTokens', 'translation', 'models'];
+  const CAP_KEYS = ['streaming', 'vision', 'tools', 'jsonOutput', 'functionCalling', 'temperature', 'maxTokens', 'translation', 'models'];
+  const CAP_LABELS = {
+    streaming: 'Streaming', vision: 'Vision', tools: 'Tools', jsonOutput: 'JSON Output',
+    functionCalling: 'Function Calling', temperature: 'Temperature', maxTokens: 'Max Tokens',
+    translation: 'Translation', models: 'Model Discovery',
+  };
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -101,6 +106,8 @@ window.Astarix = window.Astarix || {};
     });
   }
 
+  let editingModelId = null;
+
   function renderModels() {
     const definition = activeDefinition();
     const label = byId('ai-models-provider');
@@ -111,10 +118,18 @@ window.Astarix = window.Astarix || {};
     if (!definition) return;
     (definition.models || []).forEach(model => {
       const row = el('div', 'model-row' + (model.id === definition.model ? ' selected' : ''));
-      row.appendChild(el('span', 'model-id', model.id));
-      row.appendChild(el('span', 'model-name', model.name));
+      const main = el('div', 'model-main');
+      main.appendChild(el('span', 'model-id', model.id));
+      main.appendChild(el('span', 'model-name', model.name));
+      const caps = model.capabilities || {};
+      const capText = ['streaming','vision','tools','jsonOutput','functionCalling']
+        .filter(k => caps[k]).map(k => CAP_LABELS[k] || k).join(', ');
+      const meta = el('div', 'provider-meta', 'ctx: ' + (model.contextWindow || 'unknown') + (capText ? ' / ' + capText : ' / capabilities: unknown'));
+      main.appendChild(meta);
+      row.appendChild(main);
       const actions = el('div', 'model-actions');
       if (model.id !== definition.model) actions.appendChild(button('Select', '', 'model-select', model.id));
+      actions.appendChild(button('Edit', '', 'model-edit', model.id));
       actions.appendChild(button('Remove', 'danger', 'model-remove', model.id));
       row.appendChild(actions);
       host.appendChild(row);
@@ -122,6 +137,8 @@ window.Astarix = window.Astarix || {};
     if (!definition.models || !definition.models.length) {
       host.appendChild(el('div', 'provider-empty', 'No models yet. Add a model id by hand or refresh from the API.'));
     }
+    const submit = byId('ai-model-submit');
+    if (submit) submit.textContent = editingModelId ? 'Save model' : 'Add model';
   }
 
   function renderAdvanced() {
@@ -138,8 +155,10 @@ window.Astarix = window.Astarix || {};
       caps.textContent = '';
       CAP_KEYS.forEach(key => {
         const on = !!(definition && definition.capabilities && definition.capabilities[key]);
-        caps.appendChild(el('span', 'cap' + (on ? ' on' : ''), key + ':' + (on ? 'yes' : 'no')));
+        caps.appendChild(el('span', 'cap' + (on ? ' on' : ''), (CAP_LABELS[key] || key) + ': ' + (on ? 'yes' : 'no')));
       });
+      const cw = definition && definition.capabilities ? definition.capabilities.contextWindow : null;
+      caps.appendChild(el('span', 'cap' + (cw ? ' on' : ''), 'Context Window: ' + (cw ? cw : 'unknown')));
     }
   }
 
@@ -224,8 +243,10 @@ window.Astarix = window.Astarix || {};
     Object.keys(checks).forEach(id => { const node = byId(id); if (node) node.checked = checks[id]; });
     CAP_KEYS.forEach(key => {
       const node = byId('ai-cap-' + key);
-      if (node) node.checked = definition ? !!(definition.capabilities && definition.capabilities[key]) : key !== 'models';
+      if (node) node.checked = definition ? !!(definition.capabilities && definition.capabilities[key]) : !['models','vision','tools','jsonOutput','functionCalling'].includes(key);
     });
+    const cwNode = byId('ai-pd-context-window');
+    if (cwNode) cwNode.value = definition && definition.capabilities && definition.capabilities.contextWindow ? definition.capabilities.contextWindow : '';
     const keyField = byId('ai-pd-key');
     if (keyField) keyField.value = '';
     renderAdapters(values['ai-pd-protocol'], values['ai-pd-adapter']);
@@ -260,6 +281,8 @@ window.Astarix = window.Astarix || {};
   function collectForm() {
     const capabilities = {};
     CAP_KEYS.forEach(key => { const node = byId('ai-cap-' + key); capabilities[key] = !!(node && node.checked); });
+    const cw = byId('ai-pd-context-window');
+    capabilities.contextWindow = cw && cw.value ? Number(cw.value) : null;
     const definition = {
       name: byId('ai-pd-name').value,
       description: byId('ai-pd-description').value,
@@ -437,6 +460,17 @@ window.Astarix = window.Astarix || {};
   }
 
   function wireModels() {
+    const cancelEdit = () => {
+      editingModelId = null;
+      byId('ai-model-id').value = '';
+      byId('ai-model-name').value = '';
+      byId('ai-model-context').value = '';
+      const cancel = byId('ai-model-cancel-edit');
+      if (cancel) cancel.hidden = true;
+      const submit = byId('ai-model-submit');
+      if (submit) submit.textContent = 'Add model';
+    };
+    byId('ai-model-cancel-edit').addEventListener('click', cancelEdit);
     byId('ai-models-refresh').addEventListener('click', async () => {
       const definition = activeDefinition();
       if (!definition) return;
@@ -452,13 +486,17 @@ window.Astarix = window.Astarix || {};
       event.preventDefault();
       const definition = activeDefinition();
       if (!definition) return;
-      const result = await api.aiModelAdd(definition.id, {
+      const model = {
         id: byId('ai-model-id').value,
         name: byId('ai-model-name').value,
-      });
+        contextWindow: byId('ai-model-context').value ? Number(byId('ai-model-context').value) : undefined,
+      };
+      const result = editingModelId
+        ? await api.aiModelUpdate(definition.id, editingModelId, model)
+        : await api.aiModelAdd(definition.id, model);
       const node = byId('ai-model-status');
-      node.textContent = result && result.ok ? 'Model added' : (result && result.error) || 'Model was not added';
-      if (result && result.ok) { byId('ai-model-id').value = ''; byId('ai-model-name').value = ''; }
+      node.textContent = result && result.ok ? (editingModelId ? 'Model updated' : 'Model added') : (result && result.error) || 'Model was not saved';
+      if (result && result.ok) cancelEdit();
       await refresh(); await refreshGeneral();
     });
     byId('ai-model-list').addEventListener('click', async event => {
@@ -466,9 +504,22 @@ window.Astarix = window.Astarix || {};
       if (!target) return;
       const definition = activeDefinition();
       if (!definition) return;
+      if (target.dataset.action === 'model-edit') {
+        const model = (definition.models || []).find(item => item.id === target.dataset.id);
+        if (!model) return;
+        editingModelId = model.id;
+        byId('ai-model-id').value = model.id;
+        byId('ai-model-name').value = model.name || '';
+        byId('ai-model-context').value = model.contextWindow || '';
+        byId('ai-model-cancel-edit').hidden = false;
+        byId('ai-model-submit').textContent = 'Save model';
+        byId('ai-model-status').textContent = 'Editing model: ' + model.id;
+        return;
+      }
       const result = target.dataset.action === 'model-select'
         ? await api.aiModelSelect(definition.id, target.dataset.id)
         : await api.aiModelRemove(definition.id, target.dataset.id);
+      if (result && result.ok && target.dataset.action === 'model-remove' && editingModelId === target.dataset.id) cancelEdit();
       byId('ai-model-status').textContent = result && result.ok ? 'Model list updated' : (result && result.error) || 'Could not update models';
       await refresh(); await refreshGeneral();
     });

@@ -855,6 +855,19 @@ ipcMain.handle('ai-model-add', (event, payload) => {
   return aiManager.addModel(capProviderId(payload.id), {
     id: String(model.id || '').slice(0, 120),
     name: String(model.name || '').slice(0, 120),
+    contextWindow: model.contextWindow,
+    capabilities: model.capabilities,
+  });
+});
+ipcMain.handle('ai-model-update', (event, payload) => {
+  if (!isTrustedSender(event)) return aiDenied();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, error: 'Invalid request' };
+  const model = payload.model && typeof payload.model === 'object' ? payload.model : {};
+  return aiManager.updateModel(capProviderId(payload.id), String(payload.modelId || '').slice(0, 120), {
+    id: String(model.id || '').slice(0, 120),
+    name: String(model.name || '').slice(0, 120),
+    contextWindow: model.contextWindow,
+    capabilities: model.capabilities,
   });
 });
 
@@ -1011,8 +1024,25 @@ ipcMain.handle('capture-page', async (event, id) => {
   if (!isTrustedSender(event)) return { error: 'Not allowed' };
   const guest = findGuestById(id);
   if (!guest) return { error: 'No active page' };
+  const captureWithTimeout = (wc, ms) => Promise.race([
+    wc.capturePage(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Screenshot capture timed out')), ms)),
+  ]);
   try {
-    const image = await guest.capturePage();
+    try { guest.setBackgroundThrottling(false); } catch (_) {}
+    let image;
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        image = await captureWithTimeout(guest, 10000);
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0) await new Promise(r => setTimeout(r, 250));
+      }
+    }
+    if (lastErr) throw lastErr;
     const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
       title: 'Save Screenshot',
       defaultPath: path.join(customDownloadsDir || app.getPath('pictures'), 'astarix-screenshot.png'),
@@ -1023,6 +1053,8 @@ ipcMain.handle('capture-page', async (event, id) => {
     return { ok: true };
   } catch (err) {
     return { error: err.message || 'Could not capture the page' };
+  } finally {
+    try { guest.setBackgroundThrottling(guest.id !== activeWebContentsId); } catch (_) {}
   }
 });
 

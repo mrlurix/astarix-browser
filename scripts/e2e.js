@@ -167,7 +167,8 @@ class Cdp {
       const timer = setTimeout(() => {
         if (!this.pending.has(id)) return;
         this.pending.delete(id);
-        reject(new Error('CDP command timed out: ' + method));
+        const detail = method === 'Runtime.evaluate' ? ' expr=' + String(params.expression || '').slice(0, 120) : '';
+        reject(new Error('CDP command timed out: ' + method + detail));
       }, 15000);
       this.pending.set(id, {
         resolve: value => { clearTimeout(timer); resolve(value); },
@@ -389,9 +390,18 @@ async function main() {
     await evaluate(cdp, `(() => { const orig = window.confirm; window.confirm = () => true; document.getElementById('bookmarks-clear').click(); window.confirm = orig; return true; })()`);
     check('bookmark star resyncs after clear all', await evaluate(cdp, '!Astarix.dom.bookmarkBtn.classList.contains("bookmarked")'));
 
-    await evaluate(cdp, `document.querySelector('[data-action="screenshot"]').click()`);
-    await waitFor(() => fs.readdirSync(outputDir).some(name => /^screenshot-.*\.png$/.test(name)), 20000, 'screenshot save');
-    const screenshot = fs.readdirSync(outputDir).filter(name => /^screenshot-.*\.png$/.test(name)).map(name => path.join(outputDir, name))[0];
+    const ssClick = await evaluate(cdp, `(() => { const el = document.querySelector('[data-action="screenshot"]'); if (!el) return 'missing'; el.click(); return 'clicked'; })()`);
+    let screenshot;
+    try {
+      await waitFor(() => fs.readdirSync(outputDir).some(name => /^screenshot-.*\.png$/.test(name)), 20000, 'screenshot save');
+      screenshot = fs.readdirSync(outputDir).filter(name => /^screenshot-.*\.png$/.test(name)).map(name => path.join(outputDir, name))[0];
+    } catch (err) {
+      const toast = await evaluate(cdp, 'document.querySelector(".toast")?.textContent || ""').catch(e => String(e));
+      const files = fs.readdirSync(outputDir);
+      const wcId = await evaluate(cdp, '(() => { try { return Astarix.dom.webview.getWebContentsId(); } catch (e) { return String(e); } })()').catch(e => String(e));
+      const url = await evaluate(cdp, 'Astarix.state.currentTab()?.url || ""').catch(e => String(e));
+      throw new Error(err.message + ` [ssClick=${ssClick} wcId=${wcId} url=${url} toast=${JSON.stringify(toast)} files=${JSON.stringify(files)}]`);
+    }
     check('page screenshot is a valid PNG', fs.statSync(screenshot).size > 1000 && fs.readFileSync(screenshot).subarray(1, 4).toString() === 'PNG');
 
     await evaluate(cdp, `Astarix.state.navigate(${JSON.stringify(base + '/download')}, Astarix.state.store.get().activeTabId)`);

@@ -204,7 +204,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   aiModelsRefresh: (id) => ipcRenderer.invoke('ai-models-refresh', String(id || '').slice(0, 40)),
   aiModelAdd: (id, model) => ipcRenderer.invoke('ai-model-add', {
     id: String(id || '').slice(0, 40),
-    model: { id: String((model && model.id) || '').slice(0, 120), name: String((model && model.name) || '').slice(0, 120) },
+    model: {
+      id: String((model && model.id) || '').slice(0, 120),
+      name: String((model && model.name) || '').slice(0, 120),
+      contextWindow: model && model.contextWindow,
+      capabilities: model && model.capabilities,
+    },
+  }),
+  aiModelUpdate: (id, modelId, model) => ipcRenderer.invoke('ai-model-update', {
+    id: String(id || '').slice(0, 40),
+    modelId: String(modelId || '').slice(0, 120),
+    model: {
+      id: String((model && model.id) || '').slice(0, 120),
+      name: String((model && model.name) || '').slice(0, 120),
+      contextWindow: model && model.contextWindow,
+      capabilities: model && model.capabilities,
+    },
   }),
   aiModelRemove: (id, modelId) => ipcRenderer.invoke('ai-model-remove', {
     id: String(id || '').slice(0, 40), modelId: String(modelId || '').slice(0, 120),

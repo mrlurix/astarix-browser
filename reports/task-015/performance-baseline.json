@@ -1,0 +1,498 @@
+{
+  "timestamp": "2026-12-01T16:46:20.382Z",
+  "scenarios": {
+    "oneActiveTab": {
+      "samples": [
+        {
+          "memoryMB": 423.8,
+          "privateMB": 206.4,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 423.5,
+          "privateMB": 205.7,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 423.5,
+          "privateMB": 205.7,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 423.5,
+          "privateMB": 205.7,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 424.4,
+          "privateMB": 206.6,
+          "cpuPercent": 0.2,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 424.4,
+          "privateMB": 206.6,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.1,
+      "peakCPU": 0.2,
+      "averageRAM": 423.9,
+      "peakRAM": 424.4,
+      "processes": 5,
+      "tabSwitchLatency": {
+        "rounds": 0,
+        "avgMs": 0,
+        "maxMs": 0
+      }
+    },
+    "fiveTabs": {
+      "samples": [
+        {
+          "memoryMB": 439.6,
+          "privateMB": 225.7,
+          "cpuPercent": 0.8,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 439.7,
+          "privateMB": 225.9,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 439.7,
+          "privateMB": 225.9,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 440,
+          "privateMB": 226.3,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 440,
+          "privateMB": 226.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 439.3,
+          "privateMB": 225.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.2,
+      "peakCPU": 0.8,
+      "averageRAM": 439.7,
+      "peakRAM": 440,
+      "processes": 5,
+      "tabSwitchLatency": {
+        "rounds": 5,
+        "avgMs": 7,
+        "maxMs": 8,
+        "samplesMs": [
+          7,
+          5,
+          8,
+          7,
+          6
+        ]
+      }
+    },
+    "tenTabs": {
+      "samples": [
+        {
+          "memoryMB": 458,
+          "privateMB": 244.2,
+          "cpuPercent": 1.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 458,
+          "privateMB": 244.2,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 458.6,
+          "privateMB": 244.5,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 458.6,
+          "privateMB": 244.5,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 457.4,
+          "privateMB": 240.2,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 457.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.2,
+      "peakCPU": 1.1,
+      "averageRAM": 458,
+      "peakRAM": 458.6,
+      "processes": 5,
+      "tabSwitchLatency": {
+        "rounds": 5,
+        "avgMs": 7,
+        "maxMs": 8,
+        "samplesMs": [
+          5,
+          8,
+          8,
+          8,
+          6
+        ]
+      }
+    },
+    "twentyTabs": {
+      "samples": [
+        {
+          "memoryMB": 496.5,
+          "privateMB": 279.3,
+          "cpuPercent": 1.4,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 496.6,
+          "privateMB": 279.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 495.6,
+          "privateMB": 278.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 495.6,
+          "privateMB": 278.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 494.7,
+          "privateMB": 277.6,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 465.8,
+          "privateMB": 247.1,
+          "cpuPercent": 0.7,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.4,
+      "peakCPU": 1.4,
+      "averageRAM": 490.8,
+      "peakRAM": 496.6,
+      "processes": 5,
+      "tabSwitchLatency": {
+        "rounds": 5,
+        "avgMs": 10,
+        "maxMs": 20,
+        "samplesMs": [
+          5,
+          4,
+          10,
+          20,
+          11
+        ]
+      }
+    },
+    "backgroundIdle": {
+      "samples": [
+        {
+          "memoryMB": 463.6,
+          "privateMB": 243.3,
+          "cpuPercent": 0.3,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 463.7,
+          "privateMB": 243.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 463.7,
+          "privateMB": 243.3,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 452.5,
+          "privateMB": 232.1,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 451.7,
+          "privateMB": 231.4,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 451.7,
+          "privateMB": 231.4,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 451.7,
+          "privateMB": 231.4,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 451.8,
+          "privateMB": 231.4,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.1,
+      "peakCPU": 0.3,
+      "averageRAM": 456.3,
+      "peakRAM": 463.7,
+      "processes": 5
+    },
+    "activeNavigation": {
+      "navTimesMs": [
+        3,
+        4,
+        5,
+        5,
+        232
+      ],
+      "avgNavMs": 50,
+      "samples": [
+        {
+          "memoryMB": 452.1,
+          "privateMB": 231.8,
+          "cpuPercent": 15.7,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 452.7,
+          "privateMB": 232.4,
+          "cpuPercent": 1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 453.1,
+          "privateMB": 232.8,
+          "cpuPercent": 1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 453.8,
+          "privateMB": 233.5,
+          "cpuPercent": 1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 455.6,
+          "privateMB": 236.4,
+          "cpuPercent": 1.7,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 4.1,
+      "peakCPU": 15.7,
+      "averageRAM": 453.5,
+      "peakRAM": 455.6
+    },
+    "mediaPlayback": {
+      "samples": [
+        {
+          "memoryMB": 474.4,
+          "privateMB": 276.8,
+          "cpuPercent": 1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 471.7,
+          "privateMB": 273.7,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 471.5,
+          "privateMB": 273.2,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 471.5,
+          "privateMB": 273.2,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 468.6,
+          "privateMB": 241.7,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 468.6,
+          "privateMB": 241.7,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.3,
+      "peakCPU": 1,
+      "averageRAM": 471.1,
+      "peakRAM": 474.4,
+      "processes": 5,
+      "note": "Best-effort local media fixture; actual video decode depends on environment codecs."
+    },
+    "longRunning": {
+      "samples": [
+        {
+          "memoryMB": 468.6,
+          "privateMB": 241.7,
+          "cpuPercent": 6.7,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.6,
+          "privateMB": 240.6,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.5,
+          "privateMB": 240.4,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0.1,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        },
+        {
+          "memoryMB": 467.4,
+          "privateMB": 240.1,
+          "cpuPercent": 0,
+          "processes": 5,
+          "version": "43.3.0"
+        }
+      ],
+      "averageCPU": 0.7,
+      "peakCPU": 6.7,
+      "averageRAM": 467.6,
+      "peakRAM": 468.6,
+      "processes": 5
+    }
+  },
+  "errors": []
+}
