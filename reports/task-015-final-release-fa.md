@@ -149,11 +149,11 @@ Baseline سناریوهای درخواستی اجرا شد (`scripts/perf-benchm
 
 ## 17) Git Commit / Tag / Release
 
-- Commit: `413ce65` (TASK 015: stabilize E2E, finalize AI/providers, perf baseline, docs, and v1.6.0 release prep)
-- Tag: `v1.6.0` (در حال انتشار)
-- GitHub Release URL: **PENDING** (پس از push/release تکمیل می‌شود)
-- فایل منتشرشده: `Astarix-Browser-Portable.exe`
-- SHA-256 فایل منتشرشده: `198919142816F0319C2455C0852B9EDE27AF221A7DD5920E35E6A4947A666D6C`
+- Commits: `413ce65` (TASK 015 main), `07d1ace` (final report update), tag on `07d1ace`
+- Tag: `v1.6.0`
+- GitHub Release URL: https://github.com/mrlurix/astarix-browser/releases/tag/v1.6.0
+- فایل منتشرشده: `Astarix-Browser-Portable.exe` + `Astarix-Browser-Portable.exe.sha256.txt`
+- SHA-256 فایل منتشرشده: `198919142816f0319c2455c0852b9ede27af221a7dd5920e35e6a4947a666d6c`
 
 ## 18) محدودیت‌های باقی‌مانده
 
@@ -165,4 +165,4 @@ Baseline سناریوهای درخواستی اجرا شد (`scripts/perf-benchm
 
 ## 19) وضعیت نهایی
 
-**COMPLETED WITH LIMITATIONS** — Gates اصلی فنی (test/syntax/e2e 3x/audit/build/asar/fuses/obfuscation/portable smoke) سبز هستند؛ محدودیت‌ها به‌صورت شفاف ثبت شده‌اند. انتشار در صورت تکمیل push/tag/release انجام می‌شود.
+**COMPLETED WITH LIMITATIONS** — انتشار انجام شد. Gates اصلی فنی سبز بودند (214/214 unit، 67 syntax، 3×E2E 91 checks، audit 0، build/asar/fuses/obfuscation/portable smoke PASS). محدودیت‌ها به‌صورت شفاف ثبت شده‌اند و نباید به‌عنوان Fully Supported گزارش شوند.
